@@ -24,6 +24,7 @@ export class GameScene {
   private camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 2000);
   private sunDir = new THREE.Vector3(-0.45, 0.32, -0.83).normalize();
   private sun = new THREE.DirectionalLight('#ffd9a8', 3.2);
+  private fill = new THREE.DirectionalLight('#bfd8ff', 1.3); // cahaya isian dari buritan
   private ocean: OceanSystem;
   private sky: SkySystem;
   private boat: BoatController;
@@ -63,18 +64,20 @@ export class GameScene {
     this.view = new CameraController(this.camera, canvas);
     this.fishView = new FishingView(this.boat.group);
 
+    this.fill.position.set(0.4, 0.5, 1);
     const sc = this.sun.shadow.camera;
-    sc.left = sc.bottom = -5;
-    sc.right = sc.top = 5;
+    sc.left = sc.bottom = -8;
+    sc.right = sc.top = 8;
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.03;
     this.scene.add(
       this.sky.mesh, this.ocean.mesh, this.boat.group, this.sun, this.sun.target,
-      new THREE.HemisphereLight('#bcd9ff', '#3a2a1a', 1.4),
+      new THREE.HemisphereLight('#cfe4ff', '#6a5848', 2.2),
       this.fishView.group,
+      this.fill,
     );
 
-    this.camera.position.set(save.boat.x, 3, save.boat.z + 7);
+    this.camera.position.set(save.boat.x, 7, save.boat.z + 16);
     this.applyQuality(this.quality);
     window.addEventListener('resize', this.resize);
     document.addEventListener('visibilitychange', this.persist);
@@ -94,7 +97,7 @@ export class GameScene {
       this.sun.shadow.map = null;
     }
     // material perlu dikompilasi ulang saat bayangan berubah
-    this.boat.group.traverse((o) => {
+    this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh) (o.material as THREE.Material).needsUpdate = true;
     });
     this.resize();
@@ -185,12 +188,7 @@ export class GameScene {
       }
     }
     const { x, z, heading, speed } = this.boat;
-    const phase = this.fishing.phase;
-    this.view.update(
-      dt, this.boat.position, heading,
-      phase === 'idle' ? undefined : this.fishView.bobberPos,
-      phase === 'caught' ? this.fishView.creaturePos : undefined,
-    );
+    this.view.update(dt, this.boat.position, heading, this.fishView.cameraPose(this.fishing));
     this.ocean.ripple(this.rippleAt.x, this.rippleAt.y, this.rippleAge, this.rippleStrength);
     this.uiClock += dt;
     if (this.uiClock > 0.06 && !this.paused) {
@@ -200,7 +198,7 @@ export class GameScene {
     this.ocean.update(this.time, x, z, heading, speed);
     this.sky.update(this.time, this.camera.position);
     this.sun.target.position.copy(this.boat.position);
-    this.sun.position.copy(this.boat.position).addScaledVector(this.sunDir, 20);
+    this.sun.position.copy(this.boat.position).addScaledVector(this.sunDir, 30);
     this.renderer.render(this.scene, this.camera);
 
     this.frames++;

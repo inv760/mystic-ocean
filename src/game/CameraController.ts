@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import type { CameraPose } from './FishingView';
 
 /** Kamera di belakang perahu; geser satu jari untuk melihat sekeliling, cubit untuk zoom. */
 export class CameraController {
   private yaw = 0;
   private pitch = 0.32;
-  private distance = 6.5;
+  private distance = 16;
   private pointers = new Map<number, { x: number; y: number }>();
   private target = new THREE.Vector3();
 
@@ -18,7 +19,7 @@ export class CameraController {
   reset(): void {
     this.yaw = 0;
     this.pitch = 0.32;
-    this.distance = 6.5;
+    this.distance = 16;
   }
 
   private down = (e: PointerEvent) => {
@@ -41,34 +42,31 @@ export class CameraController {
     p.x = e.clientX;
     p.y = e.clientY;
     if (this.pointers.size === 2) {
-      this.distance = THREE.MathUtils.clamp(this.distance * (before / Math.max(this.spread(), 1)), 4, 14);
+      this.distance = THREE.MathUtils.clamp(this.distance * (before / Math.max(this.spread(), 1)), 9, 30);
     } else {
       this.yaw -= dx * 0.005;
       this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.004, 0.08, 1.2);
     }
   };
 
-  update(dt: number, boat: THREE.Vector3, heading: number, look?: THREE.Vector3, catchAt?: THREE.Vector3): void {
-    if (catchAt) {
-      // kamera sinematik: mendekati hasil tangkapan dari sisi perahu
-      const a = heading + 0.25;
-      const pos = new THREE.Vector3(catchAt.x + Math.sin(a) * 5, Math.max(catchAt.y, 0) + 1.1, catchAt.z + Math.cos(a) * 5);
-      const k = 1 - Math.exp(-dt * 2.5);
-      this.camera.position.lerp(pos, k);
-      this.target.lerp(catchAt, 1 - Math.exp(-dt * 6));
-      this.camera.lookAt(this.target);
-      return;
+  update(dt: number, boat: THREE.Vector3, heading: number, pose: CameraPose | null): void {
+    let desired: THREE.Vector3;
+    let look: THREE.Vector3;
+    if (pose) {
+      desired = pose.position;
+      look = pose.target;
+    } else {
+      const a = heading + this.yaw;
+      look = new THREE.Vector3(boat.x, boat.y + 2, boat.z);
+      const flat = Math.cos(this.pitch) * this.distance;
+      desired = new THREE.Vector3(
+        look.x + Math.sin(a) * flat,
+        look.y + Math.sin(this.pitch) * this.distance,
+        look.z + Math.cos(a) * flat,
+      );
     }
-    const a = heading + this.yaw;
-    this.target.set(boat.x, boat.y + 0.9, boat.z);
-    if (look) this.target.lerp(look, 0.4);
-    const flat = Math.cos(this.pitch) * this.distance;
-    const desired = new THREE.Vector3(
-      this.target.x + Math.sin(a) * flat,
-      this.target.y + Math.sin(this.pitch) * this.distance,
-      this.target.z + Math.cos(a) * flat,
-    );
-    this.camera.position.lerp(desired, 1 - Math.exp(-dt * 7));
+    this.camera.position.lerp(desired, 1 - Math.exp(-dt * (pose ? 3.5 : 7)));
+    this.target.lerp(look, 1 - Math.exp(-dt * 8));
     this.camera.lookAt(this.target);
   }
 

@@ -30,6 +30,15 @@ float ripples(vec2 p) {
   return h;
 }
 
+// Lebar lambung kapal di garis air, dari haluan (-5.5) ke buritan (+5.5)
+float hullHalfWidth(float z) {
+  float w[12] = float[12](0.0, 0.55, 1.35, 1.75, 1.98, 2.08, 2.1, 2.07, 2.0, 1.85, 1.6, 0.9);
+  float u = z + 5.5;
+  if (u <= 0.0 || u >= 11.0) return 0.0;
+  int i = int(u);
+  return mix(w[i], w[i + 1], fract(u));
+}
+
 vec3 sky(vec3 r) {
   float y = max(r.y, 0.0);
   vec3 col = mix(vec3(0.78, 0.84, 0.90), vec3(0.16, 0.40, 0.72), pow(y, 0.55));
@@ -42,13 +51,8 @@ void main() {
   vec2 rel = vWorld.xz - uBoat.xy;
   float cs = cos(uBoat.z), sn = sin(uBoat.z);
   vec2 local = vec2(cs * rel.x - sn * rel.y, sn * rel.x + cs * rel.y);
-  float u = (local.y + 2.6) / 5.2;
-  float half_w = 0.0;
-  if (u > 0.0 && u < 1.0) {
-    half_w = u < 0.62 ? 0.95 * pow(sin(u / 0.62 * 1.5707963), 0.75)
-                      : 0.95 * (1.0 - 0.3 * pow((u - 0.62) / 0.38, 2.0));
-  }
-  if (abs(local.x) < half_w * 0.9) discard;
+  float half_w = hullHalfWidth(local.y);
+  if (abs(local.x) < half_w * 0.84) discard;
 
   float dist = distance(cameraPosition, vWorld);
   float e = 0.12;
@@ -58,8 +62,8 @@ void main() {
   float strength = 0.9 / (1.0 + dist * 0.035);
 
   // Riak melingkar dan jejak di sekitar perahu
-  float r = length(vec2(local.x, local.y * 0.45));
-  float ring = sin(r * 9.0 - uTime * 5.0) * exp(-max(r - 1.0, 0.0) * 1.4);
+  float r = length(vec2(local.x, local.y * 0.42));
+  float ring = sin(r * 9.0 - uTime * 5.0) * exp(-max(r - 2.3, 0.0) * 1.4);
   vec2 radial = normalize(rel + 1e-4) * ring * 0.08;
 
   // Riak menyebar di titik jatuhnya umpan / lompatan
@@ -86,10 +90,10 @@ void main() {
   // Buih di puncak gelombang, tepi lambung, dan jejak buritan
   float fn = noise(vWorld.xz * 3.5 + uTime * 0.4) * noise(vWorld.xz * 9.0 - uTime * 0.7);
   float crest = smoothstep(0.62, 1.15, vCrest);
-  float edge = half_w > 0.0 ? 1.0 - smoothstep(0.0, 0.35, abs(local.x) - half_w * 0.9) : 0.0;
-  float behind = local.y - 2.4;
+  float edge = half_w > 0.0 ? 1.0 - smoothstep(0.0, 0.35, abs(local.x) - half_w * 0.84) : 0.0;
+  float behind = local.y - 5.4;
   float wake = behind > 0.0
-    ? (1.0 - smoothstep(0.3, 1.0 + behind * 0.25, abs(local.x))) * exp(-behind * 0.18)
+    ? (1.0 - smoothstep(0.8, 2.4 + behind * 0.25, abs(local.x))) * exp(-behind * 0.18)
     : 0.0;
   float foam = clamp((crest + edge * 0.5 + wake * clamp(abs(uBoat.w) / 3.0, 0.0, 1.0)) * smoothstep(0.12, 0.5, fn) * 2.0, 0.0, 1.0);
   col = mix(col, vec3(0.92, 0.96, 1.0), foam);

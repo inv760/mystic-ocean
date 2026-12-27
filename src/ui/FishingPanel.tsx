@@ -21,7 +21,7 @@ export default function FishingPanel({ state, bait, onBait, onCast, onReel, onCa
         <span className="chip">{c.rarity}</span>
         <b>{c.name}</b>
         <div>Panjang {result.length} m · Berat {result.weight} kg</div>
-        {c.category === 'mermaid' && <small>Model 3D mermaid belum tersedia; yang terlihat ekor sementara.</small>}
+        {c.category === 'mermaid' && <small>Semua spesies mermaid masih memakai satu model yang sama.</small>}
         <button className="primary" onClick={() => onResolve(true)}>Simpan ke Koleksi</button>
         <button onClick={() => onResolve(false)}>Lepaskan (EXP x2)</button>
       </div>

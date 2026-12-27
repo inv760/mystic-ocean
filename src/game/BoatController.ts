@@ -17,7 +17,7 @@ export class BoatController {
     const target = iy * (iy > 0 ? MAX_SPEED : MAX_SPEED * 0.4);
     this.speed += (target - this.speed) * (1 - Math.exp(-dt * 0.9));
     const grip = 0.35 + Math.min(Math.abs(this.speed) / MAX_SPEED, 1) * 0.65;
-    this.heading -= ix * grip * 1.1 * dt * (this.speed < -0.1 ? -1 : 1);
+    this.heading -= ix * grip * 0.7 * dt * (this.speed < -0.1 ? -1 : 1);
 
     const fx = -Math.sin(this.heading), fz = -Math.cos(this.heading);
     this.x += fx * this.speed * dt;
@@ -25,16 +25,16 @@ export class BoatController {
 
     const at = (forward: number, right: number) =>
       waterHeight(this.x + fx * forward - fz * right, this.z + fz * forward + fx * right, time);
-    const bow = at(2, 0), stern = at(-2, 0), left = at(0, -0.9), right = at(0, 0.9);
+    const bow = at(4.5, 0), stern = at(-4.5, 0), left = at(0, -2), right = at(0, 2);
 
     const blend = 1 - Math.exp(-dt * 6);
     const g = this.group;
     g.position.x = this.x;
     g.position.z = this.z;
-    g.position.y += ((bow + stern + left + right) / 4 * 0.85 + 0.06 - g.position.y) * blend;
+    g.position.y += ((bow + stern + left + right) / 4 * 0.7 - g.position.y) * blend;
     g.rotation.y = this.heading;
-    g.rotation.x += (Math.atan2(bow - stern, 4) * 0.8 - g.rotation.x) * blend;
-    g.rotation.z += (Math.atan2(right - left, 1.8) * 0.6 - g.rotation.z) * blend;
+    g.rotation.x += (Math.atan2(bow - stern, 9) * 0.7 - g.rotation.x) * blend;
+    g.rotation.z += (Math.atan2(right - left, 4) * 0.5 - g.rotation.z) * blend;
   }
 
   get position(): THREE.Vector3 {
