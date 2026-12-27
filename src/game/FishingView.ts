@@ -268,7 +268,8 @@ export class FishingView {
       if (model.isMermaid) {
         // duduk: pinggul di atas peti dek, badan tegak, ekor menjulur ke samping-depan
         end = this.world(0, DECK_Y + 0.55 + len * 0.04 - model.hipY * len, -3.4);
-        endRot = new THREE.Euler(-0.06, yaw + 2.05, 0, 'YXZ');
+        // badan ikut bergoyang gelisah
+        endRot = new THREE.Euler(-0.06 + Math.sin(time * 1.3) * 0.05, yaw + 2.05 + Math.sin(time * 0.8) * 0.18, Math.sin(time * 1.9) * 0.05, 'YXZ');
       } else {
         end = this.world(0, DECK_Y + len * model.halfHeight + 0.45, -3.4);
         const hop = Math.pow(Math.max(0, Math.sin(time * 2.1)), 3) * 0.14;
@@ -283,7 +284,7 @@ export class FishingView {
     g.quaternion.setFromEuler(leapRot).slerp(new THREE.Quaternion().setFromEuler(endRot), k);
     const pose = k < 0.75 ? 'air' : this.lifted ? 'held' : model.isMermaid ? 'sit' : 'deck';
     // selama slow motion gerak tulang juga diperlambat
-    const clock = t < BREACH_END ? t * 0.45 : time;
+    const clock = t < BREACH_END ? t * 0.6 : time;
     model.update(clock, pose === 'air' ? 1 : 0.6, pose);
 
     const at = new THREE.Vector3(this.spot.x, sea, this.spot.z);
