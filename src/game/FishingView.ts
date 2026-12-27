@@ -29,6 +29,7 @@ export class FishingView {
   private spot = new THREE.Vector3();
   private model: CreatureModel | null = null;
   private bend = -1;
+  private hasModel = false;
 
   constructor(private boat: THREE.Group) {
     this.fisherman.position.copy(STAND);
@@ -77,6 +78,7 @@ export class FishingView {
   onCaught(creature: Creature, length: number): void {
     this.clearCreature();
     this.model = new CreatureModel(creature, Math.min(length, 3.2));
+    this.hasModel = !!creature.model;
     this.group.add(this.model.group);
     this.onSplash(true);
   }
@@ -170,6 +172,7 @@ export class FishingView {
     const g = model.group;
     const len = model.length;
     const yaw = this.boat.rotation.y;
+    const creatureHasModel = this.hasModel;
 
     // posisi & arah saat melompat
     const rise = 1 - Math.pow(1 - Math.min(t / 1.2, 1), 3);
@@ -192,17 +195,17 @@ export class FishingView {
       this.fisherman.position.copy(ASIDE);
       this.fisherman.rotation.y = -Math.PI * 0.75;
       // mermaid: telentang melintang di dek. Ikan: miring di atas sisinya.
-      end = this.world(0, DECK_Y + len * 0.1 + 0.45, -3.4); // di atas peti dek
+      end = this.world(0, DECK_Y + len * model.halfHeight + 0.45, -3.4); // di atas peti dek
       endRot = model.isMermaid
         ? new THREE.Euler(-Math.PI / 2 + 0.12, yaw + Math.PI / 2, 0, 'YXZ')
-        : new THREE.Euler(0, yaw + Math.PI / 2, Math.PI / 2, 'YXZ');
+        : new THREE.Euler(0, yaw + Math.PI / 2, creatureHasModel ? 0 : Math.PI / 2, 'YXZ');
     }
 
     const k = THREE.MathUtils.smoothstep(t, LEAP_END, FLY_END);
     g.position.lerpVectors(leap, end, k);
     g.position.y += Math.sin(k * Math.PI) * 2.5;
     g.quaternion.setFromEuler(leapRot).slerp(new THREE.Quaternion().setFromEuler(endRot), k);
-    model.update(time, k < 1 ? 1 : this.lifted ? 0.6 : 0.3);
+    model.update(time, k < 1 ? 1 : this.lifted ? 0.7 : 0.45, k < 1);
 
     if (t < 1.1) this.splash.emit(new THREE.Vector3(this.spot.x, sea, this.spot.z), 10, 1.8, 6);
     if (t < FLY_END + 2) this.splash.emit(g.position, 2, 0.5, 0.4); // tetesan air

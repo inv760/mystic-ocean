@@ -1,22 +1,23 @@
-// Mermaid memakai GLB (public/models). Ikan dan monster masih model SEMENTARA buatan kode.
+// Model GLB bertulang (public/models). Spesies tanpa GLB memakai ikan SEMENTARA buatan kode.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Creature } from '../data/creatures';
+import { rigAnimator } from './rigAnimator';
 
 const cache = new Map<string, Promise<GLTF>>();
-function load(url: string): Promise<GLTF> {
-  let p = cache.get(url);
+function load(name: string): Promise<GLTF> {
+  let p = cache.get(name);
   if (!p) {
-    p = new GLTFLoader().loadAsync(url);
-    p.catch(() => cache.delete(url));
-    cache.set(url, p);
+    p = new GLTFLoader().loadAsync(`./models/${name}.glb`);
+    p.catch(() => cache.delete(name));
+    cache.set(name, p);
   }
   return p;
 }
 
-/** Unduh model mermaid lebih awal agar langsung tampil saat tertangkap. */
+/** Unduh model lebih awal agar langsung tampil saat tertangkap. */
 export function preloadCreatures(): void {
-  load('./models/mermaid.glb').catch(() => undefined);
+  for (const n of ['mermaid_biru', 'mermaid_ungu', 'koi_naga', 'ikan_terbang']) load(n).catch(() => undefined);
 }
 
 function scaleTexture(color: string): THREE.CanvasTexture {
@@ -50,7 +51,7 @@ function fin(points: Array<[number, number]>, mat: THREE.Material): THREE.Mesh {
   return new THREE.Mesh(geo, mat);
 }
 
-/** Ikan: panjang 1 satuan sepanjang z, kepala di -0.5. */
+/** Ikan sementara: panjang 1 satuan sepanjang z, kepala di -0.5. */
 function fishBody(creature: Creature): THREE.Group {
   const g = new THREE.Group();
   const slim = creature.category === 'monster' ? 0.55 : 1;
@@ -81,72 +82,54 @@ function fishBody(creature: Creature): THREE.Group {
   return g;
 }
 
-interface Wag { mesh: THREE.Mesh; base: Float32Array }
-
 export class CreatureModel {
-  /** Ikan: sumbu panjang z. Mermaid: sumbu panjang y (kepala di atas), wajah ke +z. */
+  /** Ikan: sumbu panjang z, kepala -z. Mermaid: sumbu panjang y, wajah ke +z. */
   readonly group = new THREE.Group();
   readonly isMermaid: boolean;
-  private wags: Wag[] = [];
+  /** setengah tebal badan saat diletakkan, sebagai pecahan panjang */
+  halfHeight = 0.14;
+  private animate: (time: number, strength: number, airborne: boolean) => void = () => undefined;
+  private placeholder: { mesh: THREE.Mesh; base: Float32Array }[] = [];
   private disposed = false;
 
   constructor(creature: Creature, readonly length: number) {
     this.isMermaid = creature.category === 'mermaid';
     this.group.scale.setScalar(length);
-    if (this.isMermaid) {
-      // GLB khusus spesies bila ada, jika tidak pakai mermaid umum
-      load(`./models/${creature.id}.glb`)
-        .catch(() => load('./models/mermaid.glb'))
-        .then((gltf) => this.attach(gltf))
-        .catch((e) => console.error('Gagal memuat mermaid', e));
+    if (creature.model) {
+      if (this.isMermaid) this.halfHeight = 0.1;
+      load(creature.model)
+        .then((gltf) => {
+          if (this.disposed) return;
+          const scene = gltf.scene; // hanya satu tangkapan tampil, tidak perlu disalin
+          scene.traverse((o) => {
+            if (o instanceof THREE.Mesh) {
+              o.castShadow = true;
+              o.frustumCulled = false; // tulang menggeser vertex keluar kotak awal
+            }
+          });
+          if (!this.isMermaid) this.halfHeight = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()).y / 2 / this.length || 0.2;
+          this.group.add(scene);
+          this.animate = rigAnimator(scene, this.isMermaid);
+        })
+        .catch((e) => console.error('Gagal memuat model', creature.model, e));
     } else {
       this.group.add(fishBody(creature));
-      this.collect(this.group);
+      this.group.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          this.placeholder.push({ mesh: o, base: Float32Array.from(o.geometry.attributes.position.array) });
+        }
+      });
     }
   }
 
-  private attach(gltf: GLTF): void {
-    if (this.disposed) return;
-    const scene = gltf.scene.clone(true);
-    scene.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
-        o.geometry = o.geometry.clone(); // diubah-ubah saat mengibas
-        o.castShadow = true;
-      }
-    });
-    const box = new THREE.Box3().setFromObject(scene);
-    const size = box.getSize(new THREE.Vector3());
-    const k = 1 / Math.max(size.x, size.y, size.z);
-    scene.scale.setScalar(k);
-    scene.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-k);
-    this.group.add(scene);
-    this.collect(scene);
-  }
-
-  private collect(root: THREE.Object3D): void {
-    root.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
-        this.wags.push({ mesh: o, base: Float32Array.from(o.geometry.attributes.position.array) });
-      }
-    });
-  }
-
-  /** Kibasan ekor dengan menggeser vertex (model belum punya tulang). */
-  update(time: number, strength: number): void {
-    for (const { mesh, base } of this.wags) {
+  update(time: number, strength: number, airborne: boolean): void {
+    this.animate(time, strength, airborne);
+    for (const { mesh, base } of this.placeholder) {
       const pos = mesh.geometry.attributes.position;
-      mesh.geometry.computeBoundingBox();
       for (let i = 0; i < pos.count; i++) {
-        const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2];
-        if (this.isMermaid) {
-          // di bawah pinggang saja: y model asli -0.98 (ekor) .. 0.98 (kepala)
-          const d = Math.max(0, -0.2 - y);
-          pos.setZ(i, z + Math.sin(time * 5 - d * 3.5) * d * d * 0.4 * strength);
-        } else {
-          const along = z + mesh.position.z;
-          const amp = Math.pow(Math.max(0, along + 0.5), 2) * 0.12 * strength;
-          pos.setX(i, x + Math.sin(time * 9 - along * 6) * amp);
-        }
+        const along = base[i * 3 + 2] + mesh.position.z;
+        const amp = Math.pow(Math.max(0, along + 0.5), 2) * 0.12 * strength;
+        pos.setX(i, base[i * 3] + Math.sin(time * 9 - along * 6) * amp);
       }
       pos.needsUpdate = true;
     }
@@ -154,9 +137,9 @@ export class CreatureModel {
 
   dispose(): void {
     this.disposed = true;
-    for (const { mesh } of this.wags) {
+    this.group.clear(); // model GLB tetap di cache
+    for (const { mesh } of this.placeholder) {
       mesh.geometry.dispose();
-      if (this.isMermaid) continue; // material mermaid dipakai ulang dari cache
       const mat = mesh.material as THREE.MeshStandardMaterial;
       mat.map?.dispose();
       mat.dispose();

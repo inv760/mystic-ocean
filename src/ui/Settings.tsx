@@ -6,9 +6,11 @@ interface Props {
   onQuality: (q: Quality) => void;
   onVibration: (on: boolean) => void;
   onClose: () => void;
+  volume: { music: number; sfx: number };
+  onVolume: (v: { music: number; sfx: number }) => void;
 }
 
-export default function Settings({ quality, vibration, onQuality, onVibration, onClose }: Props) {
+export default function Settings({ quality, vibration, onQuality, onVibration, onClose, volume, onVolume }: Props) {
   return (
     <div className="overlay">
       <div className="panel">
@@ -24,6 +26,13 @@ export default function Settings({ quality, vibration, onQuality, onVibration, o
           <button className={vibration ? 'active' : ''} onClick={() => onVibration(true)}>ON</button>
           <button className={!vibration ? 'active' : ''} onClick={() => onVibration(false)}>OFF</button>
         </div>
+        {(['music', 'sfx'] as const).map((k) => (
+          <label key={k} className="row">
+            <span style={{ width: 90 }}>{k === 'music' ? 'Musik' : 'Efek suara'}</span>
+            <input type="range" min="0" max="1" step="0.05" value={volume[k]}
+              onChange={(e) => onVolume({ ...volume, [k]: Number(e.target.value) })} />
+          </label>
+        ))}
         <button className="primary" onClick={onClose}>Tutup</button>
       </div>
     </div>

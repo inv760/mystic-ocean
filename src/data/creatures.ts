@@ -11,6 +11,7 @@ export interface Creature {
   habitat: string;
   length: [number, number]; // meter
   weight: [number, number]; // kg
+  model?: string; // nama GLB di public/models
 }
 
 const c = (
@@ -18,10 +19,15 @@ const c = (
   length: [number, number], weight: [number, number],
 ): Creature => ({ category, id, name, rarity, color, habitat, length, weight });
 
-const m = (id: string, name: string, rarity: Rarity, color: string, habitat: string) =>
-  c('mermaid', `mermaid_${id}`, `${name} Mermaid`, rarity, color, habitat, [1.7, 3.0], [50, 95]);
+const BIRU = ['ocean', 'ice', 'crystal', 'moonlight', 'abyss', 'deepsea', 'celestial'];
+const m = (id: string, name: string, rarity: Rarity, color: string, habitat: string): Creature => ({
+  ...c('mermaid', `mermaid_${id}`, `${name} Mermaid`, rarity, color, habitat, [1.7, 3.0], [50, 95]),
+  model: BIRU.includes(id) ? 'mermaid_biru' : 'mermaid_ungu',
+});
 
 export const CREATURES: Creature[] = [
+  { ...c('fish', 'ikan_terbang', 'Ikan Terbang Safir', 'Umum', '#3f8fd0', 'Tropical Ocean', [0.7, 1.2], [1, 7]), model: 'ikan_terbang' },
+  { ...c('fish', 'koi_naga', 'Koi Naga Emas', 'Langka', '#f08a2c', 'Tropical Ocean', [0.8, 1.3], [4, 18]), model: 'koi_naga' },
   c('fish', 'sarden_perak', 'Sarden Perak', 'Umum', '#9fb8c8', 'Tropical Ocean', [0.3, 0.5], [0.3, 1]),
   c('fish', 'kakap_merah', 'Kakap Merah', 'Umum', '#c4513f', 'Tropical Ocean', [0.4, 0.8], [1, 6]),
   c('fish', 'ikan_lentera', 'Ikan Lentera', 'Langka', '#e0b23c', 'Deep Abyss', [0.5, 0.9], [2, 8]),

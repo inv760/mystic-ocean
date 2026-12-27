@@ -26,7 +26,7 @@ export class FishingSystem {
   result: Catch | null = null;
   /** waktu sejak fase terakhir dimulai */
   t = 0;
-  private reeling = false;
+  reeling = false;
   private target: Creature | null = null;
   private wait = 0;
   private nibbles: number[] = [];

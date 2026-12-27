@@ -22,11 +22,11 @@ Laut Gerstner (fresnel, pantulan langit, normal prosedural, buih, riak, jejak), 
 ## Phase 2
 CAST, 3 umpan, pelampung, gigitan, REEL dengan tegangan tali (beda untuk ikan, ikan besar, monster, mermaid), lompatan tangkapan, simpan/lepas, koleksi 27 spesies (20 mermaid), koin & EXP.
 
-## Model 3D
-`public/models/boat.glb` (diringankan ke 160 ribu segitiga) dan `mermaid.glb` dari file yang diberikan pemilik proyek. Model tidak punya tulang; ekor digerakkan dengan menggeser vertex. GLB khusus spesies (`mermaid_<nama>.glb`) otomatis dipakai bila ada.
+## Model 3D dan audio
+Model dari pemilik proyek (dibuat sendiri): `boat`, `mermaid_ungu`, `mermaid_biru`, `koi_naga`, `ikan_terbang`. Tulang dipasang otomatis saat diolah (bobot perkiraan, bukan rig buatan artist) dan digerakkan lewat `src/game/rigAnimator.ts`. Suara dan musik disintesis oleh `AudioSystem.ts`.
 
 ## Belum ada
-Model final nelayan, ikan, dan monster; model berbeda untuk tiap mermaid, penampil 3D di koleksi, area selain Tropical Ocean (semua spesies sementara bisa ditangkap di sini), upgrade, misi, audio, bloom/refraksi/caustics, APK.
+Model final nelayan, ikan, dan monster; model berbeda untuk tiap mermaid, penampil 3D di koleksi, area selain Tropical Ocean (semua spesies sementara bisa ditangkap di sini), upgrade, misi, bloom/refraksi/caustics, APK.
 
 ## Model mermaid (Phase 3)
 Perlu file GLB yang legal untuk game (beli, pesan ke artist 3D, atau buat sendiri):

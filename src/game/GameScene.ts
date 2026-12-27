@@ -9,6 +9,7 @@ import { input } from './inputState';
 import { FishingSystem, type Catch, type FishEvent, type Phase } from './FishingSystem';
 import { FishingView } from './FishingView';
 import type { HapticSystem } from './HapticSystem';
+import type { AudioSystem } from './AudioSystem';
 import type { Bait, Creature } from '../data/creatures';
 
 export interface Telemetry { x: number; z: number; heading: number; speed: number; fps: number }
@@ -49,6 +50,7 @@ export class GameScene {
     private onTelemetry: (t: Telemetry) => void,
     private onFishing: (f: FishingState) => void,
     private haptic: HapticSystem,
+    private audio: AudioSystem,
   ) {
     const save = loadSave();
     this.quality = save.quality;
@@ -139,6 +141,7 @@ export class GameScene {
 
   private onFishEvent(e: FishEvent, c: Creature | null): void {
     const view = this.fishView;
+    this.audio.event(e, c?.rarity === 'Legendaris' || c?.rarity === 'Mitos', c?.category === 'monster');
     if (e === 'cast') view.onCast();
     else if (e === 'splash') { view.onSplash(false); this.ripple(1); this.haptic.play('tap'); }
     else if (e === 'nibble') { this.ripple(0.6); this.haptic.play('nibble'); }
@@ -179,6 +182,7 @@ export class GameScene {
       const idle = this.fishing.phase === 'idle';
       this.boat.update(dt, this.time, idle ? input.x : 0, idle ? input.y : 0);
       this.fishing.update(dt);
+      if (this.fishing.phase === 'fight' && this.fishing.reeling) this.audio.reel();
       this.fishView.update(dt, this.time, this.fishing);
       this.rippleAge += dt;
       this.saveClock += dt;

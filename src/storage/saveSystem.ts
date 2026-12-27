@@ -3,6 +3,8 @@ export type Quality = 'LOW' | 'MEDIUM' | 'HIGH' | 'ULTRA';
 export interface SaveData {
   quality: Quality;
   vibration: boolean;
+  music: number;
+  sfx: number;
   boat: { x: number; z: number; heading: number };
   coins: number;
   exp: number;
@@ -10,7 +12,7 @@ export interface SaveData {
 }
 
 const KEY = 'mystic-ocean-save-v1';
-const DEFAULTS: SaveData = { quality: 'MEDIUM', vibration: true, boat: { x: 0, z: 0, heading: 0 }, coins: 0, exp: 0, catches: {} };
+const DEFAULTS: SaveData = { quality: 'MEDIUM', vibration: true, music: 0.6, sfx: 0.8, boat: { x: 0, z: 0, heading: 0 }, coins: 0, exp: 0, catches: {} };
 
 export function loadSave(): SaveData {
   try {

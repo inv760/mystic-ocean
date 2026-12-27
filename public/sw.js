@@ -1,7 +1,10 @@
-const CACHE = 'mystic-ocean-v1';
+const CACHE = 'mystic-ocean-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+  await self.clients.claim();
+})()));
 
 // Halaman: utamakan jaringan (agar update masuk). Aset: utamakan cache.
 self.addEventListener('fetch', (event) => {

@@ -4,6 +4,7 @@ import { VALUE, type Bait } from './data/creatures';
 import Collection from './ui/Collection';
 import FishingPanel from './ui/FishingPanel';
 import { HapticSystem } from './game/HapticSystem';
+import { AudioSystem } from './game/AudioSystem';
 import { loadSave, writeSave, type Quality } from './storage/saveSystem';
 import GameHUD from './ui/GameHUD';
 import MainMenu from './ui/MainMenu';
@@ -14,6 +15,8 @@ export default function App() {
   const game = useRef<GameScene | null>(null);
   const [save] = useState(loadSave);
   const haptic = useRef(new HapticSystem(save.vibration));
+  const audio = useRef(new AudioSystem(save.music, save.sfx));
+  const [volume, setVolume] = useState({ music: save.music, sfx: save.sfx });
   const [quality, setQuality] = useState<Quality>(save.quality);
   const [vibration, setVibration] = useState(save.vibration);
   const [started, setStarted] = useState(false);
@@ -28,11 +31,11 @@ export default function App() {
 
   useEffect(() => {
     try {
-      game.current = new GameScene(canvas.current!, setData, setFishing, haptic.current);
+      game.current = new GameScene(canvas.current!, setData, setFishing, haptic.current, audio.current);
     } catch (e) {
       setError(`WebGL gagal dimulai: ${e instanceof Error ? e.message : String(e)}`);
     }
-    return () => game.current?.dispose();
+    return () => { game.current?.dispose(); audio.current.dispose(); };
   }, []);
 
   useEffect(() => {
@@ -61,6 +64,7 @@ export default function App() {
 
   const start = () => {
     haptic.current.play('confirm');
+    audio.current.start();
     setStarted(true);
     // Layar penuh + kunci landscape; boleh gagal (mis. iOS / desktop)
     const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
@@ -111,6 +115,8 @@ export default function App() {
             haptic.current.enabled = on;
             haptic.current.play('confirm');
           }}
+          volume={volume}
+          onVolume={(v) => { setVolume(v); writeSave(v); audio.current.setVolume(v.music, v.sfx); }}
           onClose={() => setSettings(false)}
         />
       )}
