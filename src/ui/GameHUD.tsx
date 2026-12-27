@@ -9,22 +9,28 @@ interface Props {
   onSettings: () => void;
   onCamera: () => void;
   onGrab: () => void;
+  onCollection: () => void;
+  coins: number;
+  exp: number;
+  fishing: boolean;
 }
 
-export default function GameHUD({ data, paused, onPause, onSettings, onCamera, onGrab }: Props) {
+export default function GameHUD({ data, paused, onPause, onSettings, onCamera, onGrab, onCollection, coins, exp, fishing }: Props) {
   return (
     <>
       <div className="top-left">
+        <div className="chip">Lv.{Math.floor(exp / 200) + 1} · {exp % 200}/200 · 🪙 {coins}</div>
         <MiniMap data={data} />
         <div className="chip">Tropical Ocean</div>
       </div>
       <div className="top-right">
         <span className="chip">{Math.abs(data.speed * 1.94).toFixed(1)} knot · {data.fps} FPS</span>
+        <button onClick={onCollection}>Koleksi</button>
         <button onClick={onCamera}>Kamera</button>
         <button onClick={onSettings}>Setelan</button>
         <button onClick={onPause} aria-label="Jeda">{paused ? '▶' : '❚❚'}</button>
       </div>
-      <Joystick onGrab={onGrab} />
+      {!fishing && <Joystick onGrab={onGrab} />}
     </>
   );
 }

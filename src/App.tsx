@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { GameScene, type Telemetry } from './game/GameScene';
+import { GameScene, type FishingState, type Telemetry } from './game/GameScene';
+import { VALUE, type Bait } from './data/creatures';
+import Collection from './ui/Collection';
+import FishingPanel from './ui/FishingPanel';
 import { HapticSystem } from './game/HapticSystem';
 import { loadSave, writeSave, type Quality } from './storage/saveSystem';
 import GameHUD from './ui/GameHUD';
@@ -17,11 +20,15 @@ export default function App() {
   const [paused, setPaused] = useState(false);
   const [settings, setSettings] = useState(false);
   const [error, setError] = useState('');
+  const [collection, setCollection] = useState(false);
+  const [profile, setProfile] = useState({ coins: save.coins, exp: save.exp, catches: save.catches });
+  const [bait, setBait] = useState<Bait>('Cacing');
+  const [fishing, setFishing] = useState<FishingState>({ phase: 'idle', tension: 0, progress: 0, surging: false, message: '', result: null });
   const [data, setData] = useState<Telemetry>({ x: save.boat.x, z: save.boat.z, heading: save.boat.heading, speed: 0, fps: 0 });
 
   useEffect(() => {
     try {
-      game.current = new GameScene(canvas.current!, setData);
+      game.current = new GameScene(canvas.current!, setData, setFishing, haptic.current);
     } catch (e) {
       setError(`WebGL gagal dimulai: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -29,8 +36,28 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (game.current) game.current.paused = paused || settings || !started;
-  }, [paused, settings, started]);
+    if (game.current) game.current.paused = paused || settings || collection || !started;
+    if (game.current?.paused) game.current.reel(false);
+  }, [paused, settings, collection, started]);
+
+  const resolveCatch = (keep: boolean) => {
+    const r = fishing.result;
+    if (!r) return;
+    const value = VALUE[r.creature.rarity];
+    const old = profile.catches[r.creature.id];
+    const next = {
+      // simpan: koin + masuk koleksi. lepaskan: EXP dua kali lipat.
+      coins: profile.coins + (keep ? value : 0),
+      exp: profile.exp + Math.ceil(value / (keep ? 2 : 1)),
+      catches: keep
+        ? { ...profile.catches, [r.creature.id]: { count: (old?.count ?? 0) + 1, best: Math.max(old?.best ?? 0, r.weight) } }
+        : profile.catches,
+    };
+    setProfile(next);
+    writeSave(next);
+    haptic.current.play('confirm');
+    game.current?.finishCatch();
+  };
 
   const start = () => {
     haptic.current.play('confirm');
@@ -55,8 +82,24 @@ export default function App() {
           onSettings={() => setSettings(true)}
           onCamera={() => game.current?.resetCamera()}
           onGrab={() => haptic.current.play('tap')}
+          coins={profile.coins}
+          exp={profile.exp}
+          onCollection={() => setCollection(true)}
+          fishing={fishing.phase !== 'idle'}
         />
       )}
+      {started && !paused && (
+        <FishingPanel
+          state={fishing}
+          bait={bait}
+          onBait={setBait}
+          onCast={() => { haptic.current.play('tap'); game.current?.cast(bait); }}
+          onReel={(on) => game.current?.reel(on)}
+          onCancel={() => game.current?.cutLine()}
+          onResolve={resolveCatch}
+        />
+      )}
+      {collection && <Collection catches={profile.catches} onClose={() => setCollection(false)} />}
       {settings && (
         <Settings
           quality={quality}

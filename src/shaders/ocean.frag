@@ -3,6 +3,7 @@ uniform vec3 uSunDir;
 uniform vec3 uDeep;
 uniform vec3 uShallow;
 uniform vec4 uBoat;      // x, z, heading, kecepatan
+uniform vec4 uRipple;    // x, z, umur (detik), kekuatan
 uniform int uDetail;     // jumlah oktaf normal map prosedural
 varying vec3 vWorld;
 varying vec3 vNormalW;
@@ -60,6 +61,12 @@ void main() {
   float r = length(vec2(local.x, local.y * 0.45));
   float ring = sin(r * 9.0 - uTime * 5.0) * exp(-max(r - 1.0, 0.0) * 1.4);
   vec2 radial = normalize(rel + 1e-4) * ring * 0.08;
+
+  // Riak menyebar di titik jatuhnya umpan / lompatan
+  vec2 away = vWorld.xz - uRipple.xy;
+  float rd = length(away);
+  float front = rd - uRipple.z * 1.8;
+  radial += away / (rd + 1e-4) * sin(front * 8.0) * exp(-front * front * 1.5) * exp(-uRipple.z * 0.7) * uRipple.w * 0.35;
 
   vec3 n = normalize(vNormalW + vec3((h0 - hx) / e * strength + radial.x, 0.0,
                                      (h0 - hz) / e * strength + radial.y));

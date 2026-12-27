@@ -17,3 +17,15 @@ button.active, button.primary { background: linear-gradient(#2fa8ff, #0b62c4); }
 @media (orientation: portrait) and (pointer: coarse) {
   .rotate { display: grid; place-items: center; position: fixed; inset: 0; z-index: 10; background: #041a2c; padding: 24px; text-align: center; }
 }
+.actions { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: 18px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.big { width: min(104px, 27vh); height: min(104px, 27vh); border-radius: 50%; font-size: 20px; border: 3px solid #7fd4ff; box-shadow: 0 0 22px #2fa8ff88; touch-action: none; }
+.meters { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(380px, 48vw); text-align: center; font-size: 12px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+.bar { height: 14px; background: #000a; border: 1px solid #fff8; border-radius: 8px; overflow: hidden; margin: 3px 0; }
+.bar i { display: block; height: 100%; }
+.bite { position: fixed; top: 24%; left: 50%; transform: translateX(-50%); font-size: 44px; font-weight: 900; color: #ffd34d; text-shadow: 0 3px 14px #000; pointer-events: none; }
+.toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none; }
+.catch { position: fixed; right: max(14px, env(safe-area-inset-right)); top: 62px; bottom: 12px; width: min(250px, 36vw); justify-content: center; gap: 8px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; width: min(720px, 92vw); }
+.card { background: #0b2f4d; border-radius: 12px; padding: 8px; font-size: 12px; }
+.card b { display: block; font-size: 13px; }
+.dot { width: 36px; height: 36px; border-radius: 50%; margin: 0 auto 4px; display: grid; place-items: center; }

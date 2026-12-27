@@ -115,29 +115,6 @@ export function createBoat(): THREE.Group {
   bucket.position.set(0.45, -0.05, 1.05);
   boat.add(bucket);
 
-  // Joran di dudukan, dengan cincin, reel, senar, dan kail
-  const rod = new THREE.CatmullRomCurve3([v(0.62, 0.15, 0.55), v(0.9, 0.85, 0.0), v(1.25, 1.55, -0.8), v(1.65, 1.95, -1.7)]);
-  boat.add(tube(rod.getPoints(12), 0.022, blackMat));
-  boat.add(tube([rod.getPoint(0), rod.getPoint(0.14)], 0.04, railMat, 8));
-  for (const t of [0.35, 0.55, 0.72, 0.86, 1]) {
-    const guide = new THREE.Mesh(new THREE.TorusGeometry(0.035 * (1.3 - t * 0.6), 0.006, 6, 20), metalMat);
-    guide.position.copy(rod.getPoint(t));
-    guide.lookAt(guide.position.clone().add(rod.getTangent(t)));
-    boat.add(guide);
-  }
-  const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.09, 24), metalMat);
-  reel.position.copy(rod.getPoint(0.17)).y -= 0.09;
-  reel.rotation.z = Math.PI / 2;
-  boat.add(reel);
-
-  const tip = rod.getPoint(1);
-  const end = v(tip.x, 0.75, tip.z);
-  boat.add(tube([tip, end], 0.003, metalMat, 4));
-  boat.add(tube(
-    [end, v(end.x, 0.62, end.z), v(end.x + 0.05, 0.57, end.z), v(end.x + 0.09, 0.62, end.z), v(end.x + 0.07, 0.66, end.z)],
-    0.009, metalMat,
-  ));
-
   boat.traverse((o) => {
     if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
   });

@@ -6,8 +6,16 @@ import { OceanSystem } from './OceanSystem';
 import { SkySystem } from './SkySystem';
 import { QUALITY } from './quality';
 import { input } from './inputState';
+import { FishingSystem, type Catch, type FishEvent, type Phase } from './FishingSystem';
+import { FishingView } from './FishingView';
+import type { HapticSystem } from './HapticSystem';
+import type { Bait, Creature } from '../data/creatures';
 
 export interface Telemetry { x: number; z: number; heading: number; speed: number; fps: number }
+
+export interface FishingState {
+  phase: Phase; tension: number; progress: number; surging: boolean; message: string; result: Catch | null;
+}
 
 export class GameScene {
   paused = false;
@@ -28,8 +36,19 @@ export class GameScene {
   private fpsClock = 0;
   private saveClock = 0;
   private fps = 60;
+  private fishing = new FishingSystem((e, c) => this.onFishEvent(e, c));
+  private fishView!: FishingView;
+  private rippleAge = 99;
+  private rippleAt = new THREE.Vector2();
+  private rippleStrength = 0;
+  private uiClock = 0;
 
-  constructor(private canvas: HTMLCanvasElement, private onTelemetry: (t: Telemetry) => void) {
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private onTelemetry: (t: Telemetry) => void,
+    private onFishing: (f: FishingState) => void,
+    private haptic: HapticSystem,
+  ) {
     const save = loadSave();
     this.quality = save.quality;
     const q = QUALITY[this.quality];
@@ -42,6 +61,7 @@ export class GameScene {
     this.sky = new SkySystem(this.sunDir);
     this.boat = new BoatController(save.boat.x, save.boat.z, save.boat.heading);
     this.view = new CameraController(this.camera, canvas);
+    this.fishView = new FishingView(this.boat.group);
 
     const sc = this.sun.shadow.camera;
     sc.left = sc.bottom = -5;
@@ -51,6 +71,7 @@ export class GameScene {
     this.scene.add(
       this.sky.mesh, this.ocean.mesh, this.boat.group, this.sun, this.sun.target,
       new THREE.HemisphereLight('#bcd9ff', '#3a2a1a', 1.4),
+      this.fishView.group,
     );
 
     this.camera.position.set(save.boat.x, 3, save.boat.z + 7);
@@ -79,6 +100,55 @@ export class GameScene {
     this.resize();
   }
 
+  cast(bait: Bait): void {
+    this.boat.speed = 0;
+    this.view.reset();
+    this.fishing.cast(bait);
+    this.publish();
+  }
+
+  reel(on: boolean): void {
+    if (!this.paused || !on) this.fishing.setReeling(on);
+    this.publish();
+  }
+
+  cutLine(): void {
+    this.fishing.cancel();
+    this.publish();
+  }
+
+  finishCatch(): void {
+    this.fishing.finish();
+    this.fishView.clearCreature();
+    this.publish();
+  }
+
+  private publish(): void {
+    const { phase, tension, progress, surging, message, result } = this.fishing;
+    this.onFishing({ phase, tension, progress, surging, message, result });
+  }
+
+  private ripple(strength: number): void {
+    this.rippleAge = 0;
+    this.rippleStrength = strength;
+    this.rippleAt.set(this.fishView.bobberPos.x, this.fishView.bobberPos.z);
+  }
+
+  private onFishEvent(e: FishEvent, c: Creature | null): void {
+    const view = this.fishView;
+    if (e === 'cast') view.onCast();
+    else if (e === 'splash') { view.onSplash(false); this.ripple(1); this.haptic.play('tap'); }
+    else if (e === 'nibble') { this.ripple(0.6); this.haptic.play('nibble'); }
+    else if (e === 'bite') { view.onSplash(false); this.ripple(1); this.haptic.play('bite'); }
+    else if (e === 'hooked') this.haptic.play('surge');
+    else if (e === 'surge' || e === 'attack' || e === 'strain') this.haptic.play(e);
+    else if (e === 'caught' && c) {
+      view.onCaught(c, this.fishing.result!.length);
+      this.ripple(2);
+      this.haptic.play(c.rarity === 'Legendaris' || c.rarity === 'Mitos' ? 'legendary' : 'caught');
+    }
+  }
+
   resetCamera(): void {
     this.view.reset();
   }
@@ -103,7 +173,11 @@ export class GameScene {
 
     if (!this.paused) {
       this.time += dt;
-      this.boat.update(dt, this.time, input.x, input.y);
+      const idle = this.fishing.phase === 'idle';
+      this.boat.update(dt, this.time, idle ? input.x : 0, idle ? input.y : 0);
+      this.fishing.update(dt);
+      this.fishView.update(dt, this.time, this.fishing);
+      this.rippleAge += dt;
       this.saveClock += dt;
       if (this.saveClock > 3) {
         this.saveClock = 0;
@@ -111,7 +185,18 @@ export class GameScene {
       }
     }
     const { x, z, heading, speed } = this.boat;
-    this.view.update(dt, this.boat.position, heading);
+    const phase = this.fishing.phase;
+    this.view.update(
+      dt, this.boat.position, heading,
+      phase === 'idle' ? undefined : this.fishView.bobberPos,
+      phase === 'caught' ? this.fishView.creaturePos : undefined,
+    );
+    this.ocean.ripple(this.rippleAt.x, this.rippleAt.y, this.rippleAge, this.rippleStrength);
+    this.uiClock += dt;
+    if (this.uiClock > 0.06 && !this.paused) {
+      this.uiClock = 0;
+      this.publish();
+    }
     this.ocean.update(this.time, x, z, heading, speed);
     this.sky.update(this.time, this.camera.position);
     this.sun.target.position.copy(this.boat.position);
@@ -145,6 +230,7 @@ export class GameScene {
     this.view.dispose();
     this.ocean.dispose();
     this.sky.dispose();
+    this.fishView.dispose();
     this.boat.dispose();
     this.renderer.dispose();
     this.canvas.style.cssText = '';

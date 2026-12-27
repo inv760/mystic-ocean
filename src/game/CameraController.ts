@@ -48,9 +48,20 @@ export class CameraController {
     }
   };
 
-  update(dt: number, boat: THREE.Vector3, heading: number): void {
+  update(dt: number, boat: THREE.Vector3, heading: number, look?: THREE.Vector3, catchAt?: THREE.Vector3): void {
+    if (catchAt) {
+      // kamera sinematik: mendekati hasil tangkapan dari sisi perahu
+      const a = heading + 0.25;
+      const pos = new THREE.Vector3(catchAt.x + Math.sin(a) * 5, Math.max(catchAt.y, 0) + 1.1, catchAt.z + Math.cos(a) * 5);
+      const k = 1 - Math.exp(-dt * 2.5);
+      this.camera.position.lerp(pos, k);
+      this.target.lerp(catchAt, 1 - Math.exp(-dt * 6));
+      this.camera.lookAt(this.target);
+      return;
+    }
     const a = heading + this.yaw;
     this.target.set(boat.x, boat.y + 0.9, boat.z);
+    if (look) this.target.lerp(look, 0.4);
     const flat = Math.cos(this.pitch) * this.distance;
     const desired = new THREE.Vector3(
       this.target.x + Math.sin(a) * flat,

@@ -43,6 +43,7 @@ export class OceanSystem {
         uDeep: { value: new THREE.Color('#032a47') },
         uShallow: { value: new THREE.Color('#0f7f86') },
         uBoat: { value: new THREE.Vector4() },
+        uRipple: { value: new THREE.Vector4() },
         uDetail: { value: detail },
       },
     });
@@ -61,6 +62,10 @@ export class OceanSystem {
     this.mesh.position.set(x, 0, z);
     this.mesh.material.uniforms.uTime.value = time;
     (this.mesh.material.uniforms.uBoat.value as THREE.Vector4).set(x, z, heading, speed);
+  }
+
+  ripple(x: number, z: number, age: number, strength: number): void {
+    (this.mesh.material.uniforms.uRipple.value as THREE.Vector4).set(x, z, age, strength);
   }
 
   dispose(): void {

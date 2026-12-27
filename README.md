@@ -1,6 +1,6 @@
 # Mystic Ocean – Realistic Mermaid Fishing
 
-Status: **Phase 1 (fondasi)**. Belum pernah di-`npm install`/di-build saat ditulis; build pertama dilakukan di GitHub Actions atau komputer Anda.
+Status: **Phase 2 (memancing)**.
 
 ## Menjalankan
     npm install
@@ -19,8 +19,11 @@ Status: **Phase 1 (fondasi)**. Belum pernah di-`npm install`/di-build saat ditul
 ## Sudah ada di Phase 1
 Laut Gerstner (fresnel, pantulan langit, normal prosedural, buih, riak, jejak), langit, perahu kayu, kamera, joystick, 4 level kualitas, resolusi dinamis, getaran ON/OFF, simpan posisi & setelan, PWA.
 
+## Phase 2
+CAST, 3 umpan, pelampung, gigitan, REEL dengan tegangan tali (beda untuk ikan, ikan besar, monster, mermaid), lompatan tangkapan, simpan/lepas, koleksi 27 spesies (20 mermaid), koin & EXP.
+
 ## Belum ada
-Memancing (Phase 2), mermaid & koleksi (Phase 3), splash/bloom/refraksi/caustics (Phase 4), HUD progres & audio (Phase 5), Capacitor/APK (Phase 6). Pantulan air hanya memantulkan langit, belum memantulkan perahu.
+Model 3D final (nelayan dan makhluk masih sementara; mermaid hanya ekor), penampil 3D di koleksi, area selain Tropical Ocean (semua spesies sementara bisa ditangkap di sini), upgrade, misi, audio, bloom/refraksi/caustics, APK.
 
 ## Model mermaid (Phase 3)
 Perlu file GLB yang legal untuk game (beli, pesan ke artist 3D, atau buat sendiri):
@@ -30,3 +33,4 @@ Perlu file GLB yang legal untuk game (beli, pesan ke artist 3D, atau buat sendir
 - Animasi: `idle`, `swim`, `struggle`, `breach`
 - Lisensi mengizinkan distribusi di dalam game
 - Simpan di `public/models/`
+- Nama file: `<id>.glb` sesuai `src/data/creatures.ts` (mis. `mermaid_ocean.glb`), atau `fisherman.glb`
