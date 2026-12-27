@@ -1,0 +1,19 @@
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body, #root { width: 100%; height: 100%; overflow: hidden; background: #041a2c; color: #fff; font-family: system-ui, sans-serif; }
+canvas.game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+button { min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid #ffffff55; background: #06223acc; color: #fff; font-weight: 600; }
+button.active, button.primary { background: linear-gradient(#2fa8ff, #0b62c4); }
+.chip { background: #06223a99; border-radius: 14px; padding: 6px 12px; font-size: 12px; }
+.top-left { position: fixed; left: max(12px, env(safe-area-inset-left)); top: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.minimap { width: min(110px, 26vh); height: min(110px, 26vh); border-radius: 50%; border: 2px solid #ffffff88; background: #0b4a6ecc; }
+.top-right { position: fixed; right: max(12px, env(safe-area-inset-right)); top: 10px; display: flex; gap: 8px; align-items: center; }
+.joystick { position: fixed; left: max(24px, env(safe-area-inset-left)); bottom: 18px; width: min(130px, 34vh); height: min(130px, 34vh); border-radius: 50%; border: 2px solid #ffffff66; background: #06223a55; touch-action: none; display: grid; place-items: center; }
+.knob { width: 46%; height: 46%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #8fa6b8); pointer-events: none; }
+.overlay { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #02101c88; padding: 16px; text-align: center; }
+.menu h1 { font-size: clamp(28px, 10vh, 60px); letter-spacing: 4px; text-shadow: 0 4px 24px #0008; }
+.panel { background: #06223af2; border: 1px solid #ffffff44; border-radius: 16px; padding: 16px 24px; display: flex; flex-direction: column; gap: 10px; align-items: center; max-height: 100%; overflow: auto; }
+.row { display: flex; gap: 8px; }
+.rotate { display: none; }
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotate { display: grid; place-items: center; position: fixed; inset: 0; z-index: 10; background: #041a2c; padding: 24px; text-align: center; }
+}

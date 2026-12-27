@@ -1,0 +1,43 @@
+import { useEffect, useRef } from 'react';
+import type { Telemetry } from '../game/GameScene';
+
+/** Peta jejak: utara di atas, perahu di tengah, lingkaran = titik awal. */
+export default function MiniMap({ data }: { data: Telemetry }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const trail = useRef<Array<[number, number]>>([]);
+
+  useEffect(() => {
+    const ctx = canvas.current!.getContext('2d')!;
+    const pts = trail.current;
+    const last = pts[pts.length - 1];
+    if (!last || Math.hypot(data.x - last[0], data.z - last[1]) > 2) pts.push([data.x, data.z]);
+    if (pts.length > 200) pts.shift();
+
+    const px = (x: number) => 80 + (x - data.x) * 1.2;
+    const pz = (z: number) => 80 + (z - data.z) * 1.2;
+    ctx.clearRect(0, 0, 160, 160);
+    ctx.strokeStyle = '#bfefff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    pts.forEach(([x, z], i) => (i ? ctx.lineTo(px(x), pz(z)) : ctx.moveTo(px(x), pz(z))));
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(px(0), pz(0), 5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(80, 80);
+    ctx.rotate(-data.heading);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(8, 10);
+    ctx.lineTo(0, 5);
+    ctx.lineTo(-8, 10);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillText('N', 76, 14);
+  }, [data]);
+
+  return <canvas ref={canvas} width={160} height={160} className="minimap" />;
+}

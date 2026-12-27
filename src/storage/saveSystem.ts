@@ -1,0 +1,27 @@
+export type Quality = 'LOW' | 'MEDIUM' | 'HIGH' | 'ULTRA';
+
+export interface SaveData {
+  quality: Quality;
+  vibration: boolean;
+  boat: { x: number; z: number; heading: number };
+}
+
+const KEY = 'mystic-ocean-save-v1';
+const DEFAULTS: SaveData = { quality: 'MEDIUM', vibration: true, boat: { x: 0, z: 0, heading: 0 } };
+
+export function loadSave(): SaveData {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SaveData>;
+    return { ...DEFAULTS, ...raw, boat: { ...DEFAULTS.boat, ...raw.boat } };
+  } catch {
+    return structuredClone(DEFAULTS);
+  }
+}
+
+export function writeSave(patch: Partial<SaveData>): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...loadSave(), ...patch }));
+  } catch {
+    // penyimpanan penuh atau diblokir: game tetap berjalan
+  }
+}

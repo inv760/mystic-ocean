@@ -1,0 +1,98 @@
+uniform float uTime;
+uniform vec3 uSunDir;
+uniform vec3 uDeep;
+uniform vec3 uShallow;
+uniform vec4 uBoat;      // x, z, heading, kecepatan
+uniform int uDetail;     // jumlah oktaf normal map prosedural
+varying vec3 vWorld;
+varying vec3 vNormalW;
+varying float vCrest;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x),
+             mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+}
+
+float ripples(vec2 p) {
+  float h = 0.0, amp = 0.5, freq = 0.7;
+  for (int i = 0; i < 5; i++) {
+    if (i >= uDetail) break;
+    float a = float(i) * 2.4;
+    vec2 flow = vec2(cos(a), sin(a)) * uTime * 0.6;
+    h += amp * noise(p * freq + flow);
+    amp *= 0.55;
+    freq *= 2.1;
+  }
+  return h;
+}
+
+vec3 sky(vec3 r) {
+  float y = max(r.y, 0.0);
+  vec3 col = mix(vec3(0.78, 0.84, 0.90), vec3(0.16, 0.40, 0.72), pow(y, 0.55));
+  float s = max(dot(r, uSunDir), 0.0);
+  return col + vec3(1.0, 0.72, 0.40) * (pow(s, 8.0) * 0.35);
+}
+
+void main() {
+  // Lambung perahu dalam koordinat lokal: air di dalamnya tidak digambar
+  vec2 rel = vWorld.xz - uBoat.xy;
+  float cs = cos(uBoat.z), sn = sin(uBoat.z);
+  vec2 local = vec2(cs * rel.x - sn * rel.y, sn * rel.x + cs * rel.y);
+  float u = (local.y + 2.6) / 5.2;
+  float half_w = 0.0;
+  if (u > 0.0 && u < 1.0) {
+    half_w = u < 0.62 ? 0.95 * pow(sin(u / 0.62 * 1.5707963), 0.75)
+                      : 0.95 * (1.0 - 0.3 * pow((u - 0.62) / 0.38, 2.0));
+  }
+  if (abs(local.x) < half_w * 0.9) discard;
+
+  float dist = distance(cameraPosition, vWorld);
+  float e = 0.12;
+  float h0 = ripples(vWorld.xz);
+  float hx = ripples(vWorld.xz + vec2(e, 0.0));
+  float hz = ripples(vWorld.xz + vec2(0.0, e));
+  float strength = 0.9 / (1.0 + dist * 0.035);
+
+  // Riak melingkar dan jejak di sekitar perahu
+  float r = length(vec2(local.x, local.y * 0.45));
+  float ring = sin(r * 9.0 - uTime * 5.0) * exp(-max(r - 1.0, 0.0) * 1.4);
+  vec2 radial = normalize(rel + 1e-4) * ring * 0.08;
+
+  vec3 n = normalize(vNormalW + vec3((h0 - hx) / e * strength + radial.x, 0.0,
+                                     (h0 - hz) / e * strength + radial.y));
+  vec3 v = normalize(cameraPosition - vWorld);
+  float ndv = max(dot(n, v), 0.0);
+  float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+
+  vec3 reflected = sky(reflect(-v, n));
+  // Warna badan air: makin curam pandangan dan makin tinggi puncak, makin toska
+  float scatter = clamp(0.35 + vCrest * 0.55, 0.0, 1.0) * (0.35 + 0.65 * max(dot(v.xz, -uSunDir.xz), 0.0));
+  vec3 body = mix(uDeep, uShallow, clamp(scatter + ndv * 0.18, 0.0, 1.0));
+  vec3 col = mix(body, reflected, fresnel);
+
+  vec3 hv = normalize(uSunDir + v);
+  col += vec3(1.0, 0.85, 0.6) * pow(max(dot(n, hv), 0.0), 320.0) * 5.0;
+
+  // Buih di puncak gelombang, tepi lambung, dan jejak buritan
+  float fn = noise(vWorld.xz * 3.5 + uTime * 0.4) * noise(vWorld.xz * 9.0 - uTime * 0.7);
+  float crest = smoothstep(0.62, 1.15, vCrest);
+  float edge = half_w > 0.0 ? 1.0 - smoothstep(0.0, 0.35, abs(local.x) - half_w * 0.9) : 0.0;
+  float behind = local.y - 2.4;
+  float wake = behind > 0.0
+    ? (1.0 - smoothstep(0.3, 1.0 + behind * 0.25, abs(local.x))) * exp(-behind * 0.18)
+    : 0.0;
+  float foam = clamp((crest + edge * 0.5 + wake * clamp(abs(uBoat.w) / 3.0, 0.0, 1.0)) * smoothstep(0.12, 0.5, fn) * 2.0, 0.0, 1.0);
+  col = mix(col, vec3(0.92, 0.96, 1.0), foam);
+
+  float haze = 1.0 - exp(-dist * 0.0045);
+  col = mix(col, sky(normalize(vec3(-v.x, 0.02, -v.z))), haze);
+
+  // Transparan saat dilihat tegak lurus
+  float alpha = max(mix(0.82, 1.0, pow(1.0 - ndv, 2.0)), foam);
+  gl_FragColor = vec4(col, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
