@@ -1,4 +1,4 @@
-const CACHE = 'mystic-ocean-v4';
+const CACHE = 'mystic-ocean-v5';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {

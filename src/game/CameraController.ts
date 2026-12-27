@@ -5,7 +5,7 @@ import type { CameraPose } from './FishingView';
 export class CameraController {
   private yaw = 0;
   private pitch = 0.17;
-  private distance = 16;
+  private distance = 19;
   private pointers = new Map<number, { x: number; y: number }>();
   private target = new THREE.Vector3();
   private cut = '';
@@ -20,7 +20,7 @@ export class CameraController {
   reset(): void {
     this.yaw = 0;
     this.pitch = 0.17;
-    this.distance = 16;
+    this.distance = 19;
   }
 
   private down = (e: PointerEvent) => {
@@ -43,7 +43,7 @@ export class CameraController {
     p.x = e.clientX;
     p.y = e.clientY;
     if (this.pointers.size === 2) {
-      this.distance = THREE.MathUtils.clamp(this.distance * (before / Math.max(this.spread(), 1)), 9, 30);
+      this.distance = THREE.MathUtils.clamp(this.distance * (before / Math.max(this.spread(), 1)), 11, 36);
     } else {
       this.yaw -= dx * 0.005;
       this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.004, 0.07, 1.2);

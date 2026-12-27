@@ -233,7 +233,7 @@ export class GameScene {
     const creature = this.fishView.creature;
     if (creature && this.fishing.phase === 'fight' && this.fishView.shot(this.fishing) === 'under') {
       this.under.update(this.paused ? 0 : dt, this.time, creature, this.fishing.surging, this.fishing.tension, this.gyro);
-      this.renderer.render(this.under.scene, this.under.camera);
+      this.under.render(this.renderer);
     } else {
       this.renderer.render(this.scene, this.camera);
     }

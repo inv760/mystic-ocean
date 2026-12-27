@@ -35,10 +35,10 @@ float ripples(vec2 p) {
 // Lebar lambung kapal di garis air, dari haluan (-5.5) ke buritan (+5.5)
 float hullHalfWidth(float z) {
   float w[12] = float[12](0.0, 0.55, 1.35, 1.75, 1.98, 2.08, 2.1, 2.07, 2.0, 1.85, 1.6, 0.9);
-  float u = z + 5.5;
+  float u = z / 1.2727 + 5.5; // kapal 14 m
   if (u <= 0.0 || u >= 11.0) return 0.0;
   int i = int(u);
-  return mix(w[i], w[i + 1], fract(u));
+  return mix(w[i], w[i + 1], fract(u)) * 1.2727;
 }
 
 vec3 sky(vec3 r) {
@@ -65,7 +65,7 @@ void main() {
 
   // Riak melingkar dan jejak di sekitar perahu
   float r = length(vec2(local.x, local.y * 0.42));
-  float ring = sin(r * 9.0 - uTime * 5.0) * exp(-max(r - 2.3, 0.0) * 1.4);
+  float ring = sin(r * 9.0 - uTime * 5.0) * exp(-max(r - 2.9, 0.0) * 1.4);
   vec2 radial = normalize(rel + 1e-4) * ring * 0.08;
 
   // Riak menyebar di titik jatuhnya umpan / lompatan
@@ -93,7 +93,7 @@ void main() {
   float fn = noise(vWorld.xz * 3.5 + uTime * 0.4) * noise(vWorld.xz * 9.0 - uTime * 0.7);
   float crest = smoothstep(0.45, 1.05, vCrest);
   float edge = half_w > 0.0 ? 1.0 - smoothstep(0.0, 0.35, abs(local.x) - half_w * 0.84) : 0.0;
-  float behind = local.y - 5.4;
+  float behind = local.y - 6.9;
   float wake = behind > 0.0
     ? (1.0 - smoothstep(0.8, 2.4 + behind * 0.25, abs(local.x))) * exp(-behind * 0.18)
     : 0.0;

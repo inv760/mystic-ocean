@@ -1,20 +1,20 @@
 import type * as THREE from 'three';
 
-/** swim: berenang/meronta di air, air: melayang, deck: tergeletak, sit: duyung duduk, held: diangkat tangan. */
-export type Pose = 'swim' | 'air' | 'deck' | 'sit' | 'held';
+/** swim: berenang/meronta di air, air: melayang, deck: ikan tergeletak, lie: duyung telentang, held: diangkat tangan. */
+export type Pose = 'swim' | 'air' | 'deck' | 'held' | 'lie';
 
 type Arm = [number, number, number, number]; // lengan x, lengan buka, siku x, siku z
-interface Gesture { p: Arm; n: Arm; head: [number, number, number] } // head: x, y, z
+interface Gesture { p: Arm; n: Arm; head: [number, number, number] } // head: angkat, toleh, miring
 
-// gerak-gerik duyung yang kebingungan di dek, dimainkan bergantian
+// gerak-gerik duyung telentang yang kebingungan: tangan ke samping, menoleh mencari-cari
 const GESTURES: Gesture[] = [
-  { p: [-0.2, 0.15, -0.4, 0], n: [-0.2, 0.2, -0.3, 0], head: [0.05, 0.55, 0.1] }, // menoleh ke kiri
-  { p: [-0.55, 0.6, -1.1, 0.15], n: [-0.55, 0.6, -1.1, 0.15], head: [-0.08, -0.1, -0.22] }, // "di mana ini?"
-  { p: [-0.15, 0.25, -0.3, 0], n: [-0.9, 0.12, -1.9, -0.45], head: [0.1, -0.55, 0.22] }, // tangan ke pipi
-  { p: [-0.8, 0.25, -0.5, -0.1], n: [-0.65, 0.35, -0.8, 0], head: [0.4, 0.1, 0] }, // melihat ekornya
-  { p: [-0.5, 0.02, -1.6, -0.65], n: [-0.25, 0.45, -0.6, 0], head: [-0.1, 0.45, -0.15] }, // tangan ke dada
+  { p: [-0.15, 0.7, -0.35, 0], n: [-0.1, 0.55, -0.3, 0], head: [0.05, 0.6, 0.1] }, // menoleh ke kiri
+  { p: [-0.35, 0.85, -0.8, 0], n: [-0.35, 0.85, -0.8, 0], head: [0.3, -0.1, -0.2] }, // "di mana ini?"
+  { p: [-0.1, 0.55, -0.3, 0], n: [-0.55, 0.75, -1.4, -0.2], head: [0.1, -0.65, 0.2] }, // menoleh ke kanan
+  { p: [-0.5, 0.75, -1.2, 0.2], n: [-0.3, 0.6, -0.5, 0], head: [0.55, 0.15, 0] }, // mengintip ekornya
+  { p: [-0.2, 0.9, -0.4, 0], n: [-0.4, 0.7, -1.0, 0], head: [-0.05, 0.4, -0.2] },
 ];
-const HOLD = 1.7; // detik per gerak
+const HOLD = 1.9; // detik per gerak
 
 const smooth = (k: number) => k * k * (3 - 2 * k);
 const mix = <T extends number[]>(a: T, b: T, k: number) => a.map((v, i) => v + (b[i] - v) * k) as T;
@@ -64,25 +64,23 @@ export function rigAnimator(root: THREE.Object3D, mermaid: boolean) {
       set('hair2', x + Math.sin(t * 2.1 - 1) * 0.22, 0, Math.sin(t * 1.3 - 0.9) * sway * 2, 4);
     };
 
-    if (pose === 'sit') {
+    if (pose === 'lie') {
       const step = t / HOLD;
       const i = Math.floor(step) % GESTURES.length;
       const from = GESTURES[(i + GESTURES.length - 1) % GESTURES.length], to = GESTURES[i];
-      const e = smooth(Math.min(1, (step % 1) / 0.45)); // bergerak, lalu diam sejenak
+      const e = smooth(Math.min(1, (step % 1) / 0.5)); // bergerak, lalu diam sejenak
       const breath = Math.sin(t * 2.4);
-      const head = mix(from.head, to.head, e);
-      const shake = Math.sin(t * 7) * 0.035; // gemetar kecil
-      // pinggul ditekuk agar ekor rebah di dek, lalu dikibaskan dan sesekali ditepukkan
-      const bend = [-0.8, -0.6, -0.1, 0.05];
-      const sway = [0.05, 0.18, 0.36, 0.6];
-      const slap = Math.pow(Math.max(0, Math.sin(t * 2.3)), 3);
-      bend.forEach((b, n) => set(`tail${n + 1}`, b - (n > 1 ? slap * 0.42 * (n - 1) : 0), 0, Math.sin(t * 3.6 - n * 0.9) * sway[n]));
-      set('spine', 0.03 + breath * 0.03, head[1] * 0.12);
-      set('chest', breath * 0.05 - head[0] * 0.1, head[1] * 0.25, -head[2] * 0.3, 1.5);
-      set('neck', head[0] * 0.4, head[1] * 0.4, head[2] * 0.4);
-      set('head', head[0] * 0.6 + shake, head[1] * 0.6, head[2] * 0.7);
-      hair(0.05, 0.1);
-      const wob: Arm = [Math.sin(t * 3.1) * 0.06, Math.sin(t * 2.2) * 0.04, Math.sin(t * 4.3) * 0.1, 0];
+      const [lift, turn, tilt] = mix(from.head, to.head, e);
+      // ekor mengibas di lantai papan, sesekali terangkat lalu menepuk
+      const sway = [0.07, 0.16, 0.28, 0.45];
+      const flick = Math.pow(Math.max(0, Math.sin(t * 2.1)), 3);
+      sway.forEach((a, n) => set(`tail${n + 1}`, -flick * 0.16 * n, 0, Math.sin(t * 3.3 - n * 0.85) * a));
+      set('spine', breath * 0.025, turn * 0.08);
+      set('chest', breath * 0.05 + lift * 0.12, turn * 0.15, 0, 1.5);
+      set('neck', lift * 0.35, turn * 0.45, tilt * 0.4);
+      set('head', lift * 0.45 + Math.sin(t * 6) * 0.025, turn * 0.55, tilt * 0.6);
+      hair(0, 0.05);
+      const wob: Arm = [Math.sin(t * 3.1) * 0.08, Math.sin(t * 2.2) * 0.07, Math.sin(t * 4.3) * 0.16, 0];
       arms('P', mix(from.p, to.p, e).map((v, n) => v + wob[n]) as Arm);
       arms('N', mix(from.n, to.n, e).map((v, n) => v - wob[n]) as Arm);
       return;
@@ -100,7 +98,7 @@ export function rigAnimator(root: THREE.Object3D, mermaid: boolean) {
     for (const [side, phase] of [['P', 0], ['N', Math.PI]] as const) {
       const s = Math.sin(t * 2.6 + phase), lagged = Math.sin(t * 2.6 + phase - 1.1);
       if (pose === 'swim') arms(side, [-0.7 - s * 0.75, 0.3 + lagged * 0.22, -0.55 - lagged * 0.5, 0]); // mengayuh bergantian
-      else if (pose === 'air') arms(side, [-0.45 - s * 0.35, 0.75 + lagged * 0.25, -0.5 - lagged * 0.4, 0]); // membentang
+      else if (pose === 'air') arms(side, [-0.45 - s * 0.35, 0.62 + lagged * 0.18, -0.5 - lagged * 0.4, 0]); // membentang
       else arms(side, [-0.2 - s * 0.18, 0.12, -0.5 - lagged * 0.3, 0.05]);
     }
   };

@@ -25,7 +25,7 @@ export class BoatController {
 
     const at = (forward: number, right: number) =>
       waterHeight(this.x + fx * forward - fz * right, this.z + fz * forward + fx * right, time);
-    const bow = at(4.5, 0), stern = at(-4.5, 0), left = at(0, -2), right = at(0, 2);
+    const bow = at(5.7, 0), stern = at(-5.7, 0), left = at(0, -2.5), right = at(0, 2.5);
 
     const blend = 1 - Math.exp(-dt * 6);
     const g = this.group;
@@ -33,8 +33,8 @@ export class BoatController {
     g.position.z = this.z;
     g.position.y += ((bow + stern + left + right) / 4 * 0.7 - g.position.y) * blend;
     g.rotation.y = this.heading;
-    g.rotation.x += (Math.atan2(bow - stern, 9) * 0.7 - g.rotation.x) * blend;
-    g.rotation.z += (Math.atan2(right - left, 4) * 0.5 - g.rotation.z) * blend;
+    g.rotation.x += (Math.atan2(bow - stern, 11.4) * 0.7 - g.rotation.x) * blend;
+    g.rotation.z += (Math.atan2(right - left, 5) * 0.5 - g.rotation.z) * blend;
   }
 
   get position(): THREE.Vector3 {
