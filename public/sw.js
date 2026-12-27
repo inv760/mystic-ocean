@@ -12,7 +12,7 @@ self.addEventListener('fetch', (event) => {
     const cached = await cache.match(req);
     if (cached && req.mode !== 'navigate') return cached;
     try {
-      const res = await fetch(req);
+      const res = await fetch(req, req.mode === 'navigate' ? { cache: 'no-cache' } : undefined);
       if (res.ok) await cache.put(req, res.clone());
       return res;
     } catch (err) {

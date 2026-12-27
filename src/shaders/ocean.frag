@@ -98,7 +98,7 @@ void main() {
   col = mix(col, sky(normalize(vec3(-v.x, 0.02, -v.z))), haze);
 
   // Transparan saat dilihat tegak lurus
-  float alpha = max(mix(0.82, 1.0, pow(1.0 - ndv, 2.0)), foam);
+  float alpha = max(mix(0.96, 1.0, pow(1.0 - ndv, 2.0)), foam);
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
