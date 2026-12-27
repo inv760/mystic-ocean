@@ -17,7 +17,11 @@ export interface Creature {
 const c = (
   category: Category, id: string, name: string, rarity: Rarity, color: string, habitat: string,
   length: [number, number], weight: [number, number],
-): Creature => ({ category, id, name, rarity, color, habitat, length, weight });
+): Creature => ({
+  category, id, name, rarity, color, habitat, length, weight,
+  // sementara semua spesies memakai GLB yang ada; model khusus menyusul
+  model: category === 'monster' ? 'koi_naga' : 'ikan_terbang',
+});
 
 const BIRU = ['ocean', 'ice', 'crystal', 'moonlight', 'abyss', 'deepsea', 'celestial'];
 const m = (id: string, name: string, rarity: Rarity, color: string, habitat: string): Creature => ({

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import vert from '../shaders/ocean.vert?raw';
 import frag from '../shaders/ocean.frag?raw';
+import { HORIZON, ZENITH } from './SkySystem';
 import { WAVES } from './waves';
 
 /** Grid polar: rapat di dekat perahu, renggang di cakrawala. */
@@ -40,8 +41,10 @@ export class OceanSystem {
         uTime: { value: 0 },
         uWaves: { value: WAVES.map((w) => new THREE.Vector4(...w)) },
         uSunDir: { value: sunDir },
-        uDeep: { value: new THREE.Color('#032a47') },
-        uShallow: { value: new THREE.Color('#0f7f86') },
+        uDeep: { value: new THREE.Color('#04558a') },
+        uShallow: { value: new THREE.Color('#12a3bd') },
+        uHorizon: { value: new THREE.Color(HORIZON) },
+        uZenith: { value: new THREE.Color(ZENITH) },
         uBoat: { value: new THREE.Vector4() },
         uRipple: { value: new THREE.Vector4() },
         uDetail: { value: detail },

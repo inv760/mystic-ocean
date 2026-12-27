@@ -26,7 +26,7 @@ export default function App() {
   const [collection, setCollection] = useState(false);
   const [profile, setProfile] = useState({ coins: save.coins, exp: save.exp, catches: save.catches });
   const [bait, setBait] = useState<Bait>('Cacing');
-  const [fishing, setFishing] = useState<FishingState>({ phase: 'idle', tension: 0, progress: 0, surging: false, message: '', result: null });
+  const [fishing, setFishing] = useState<FishingState>({ phase: 'idle', tension: 0, progress: 0, surging: false, message: '', result: null, shot: 'surface', cine: false });
   const [data, setData] = useState<Telemetry>({ x: save.boat.x, z: save.boat.z, heading: save.boat.heading, speed: 0, fps: 0 });
 
   useEffect(() => {
@@ -78,7 +78,7 @@ export default function App() {
       <canvas ref={canvas} className="game" />
       {error && <div className="overlay"><p>{error}</p></div>}
       {!error && !started && <MainMenu onStart={start} />}
-      {started && (
+      {started && !fishing.cine && (
         <GameHUD
           data={data}
           paused={paused}
@@ -101,6 +101,7 @@ export default function App() {
           onReel={(on) => game.current?.reel(on)}
           onCancel={() => game.current?.cutLine()}
           onResolve={resolveCatch}
+          onSkip={() => game.current?.skipCine()}
         />
       )}
       {collection && <Collection catches={profile.catches} onClose={() => setCollection(false)} />}

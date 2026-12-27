@@ -9,65 +9,82 @@ interface Props {
   onReel: (on: boolean) => void;
   onCancel: () => void;
   onResolve: (keep: boolean) => void;
+  onSkip: () => void;
 }
 
-export default function FishingPanel({ state, bait, onBait, onCast, onReel, onCancel, onResolve }: Props) {
-  const { phase, tension, progress, surging, message, result } = state;
+export default function FishingPanel({ state, bait, onBait, onCast, onReel, onCancel, onResolve, onSkip }: Props) {
+  const { phase, tension, progress, surging, message, result, cine, shot } = state;
 
   if (phase === 'caught' && result) {
     const c = result.creature;
+    if (cine) {
+      return (
+        <div className="cine">
+          <i /><i />
+          <button className="pill skip" onClick={onSkip}>Lewati ▸▸</button>
+        </div>
+      );
+    }
     return (
       <div className="panel catch">
-        <span className="chip">{c.rarity}</span>
+        <span className="pill">{c.rarity}</span>
         <b>{c.name}</b>
         <div>Panjang {result.length} m · Berat {result.weight} kg</div>
-        {c.category === 'mermaid' && <small>Beberapa spesies mermaid masih berbagi model.</small>}
+        <small>Beberapa spesies masih berbagi model.</small>
         <button className="primary" onClick={() => onResolve(true)}>Simpan ke Koleksi</button>
         <button onClick={() => onResolve(false)}>Lepaskan (EXP x2)</button>
       </div>
     );
   }
 
+  const color = tension > 75 ? 'danger' : tension < 20 ? 'slack' : 'ok';
   return (
     <>
+      {phase === 'fight' && <div key={shot} className="wipe" />}
       <div className="actions">
-        {phase === 'idle' && (
+        {phase === 'idle' ? (
           <>
             <div className="row">
               {(['Cacing', 'Udang', 'Mutiara'] as const).map((b) => (
                 <button key={b} className={b === bait ? 'active' : ''} onClick={() => onBait(b)}>{b}</button>
               ))}
             </div>
-            <button className="big primary" onClick={onCast}>CAST</button>
+            <button className="orb" onClick={onCast}><span>CAST</span></button>
           </>
-        )}
-        {phase !== 'idle' && (
+        ) : (
           <>
-            <button onClick={onCancel}>Lepas</button>
+            <button className="pill release" onClick={onCancel}>⟳ Lepas</button>
             <button
-              className="big primary"
+              className="reel"
+              aria-label="Gulung"
               onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onReel(true); }}
               onPointerUp={() => onReel(false)}
               onPointerCancel={() => onReel(false)}
               onContextMenu={(e) => e.preventDefault()}
             >
-              REEL
+              <img src="./img/reel.webp" alt="REEL" draggable={false} />
             </button>
           </>
         )}
       </div>
       {phase === 'bite' && <div className="bite">BITE!</div>}
-      {phase === 'waiting' && <div className="chip toast">Menunggu ikan…</div>}
-      {phase === 'idle' && message && <div className="chip toast">{message}</div>}
+      {phase === 'waiting' && <div className="pill toast">Menunggu ikan…</div>}
+      {phase === 'idle' && message && <div className="pill toast">{message}</div>}
       {phase === 'fight' && (
         <div className="meters">
-          <div>{surging ? 'Target melawan!' : 'Tahan REEL, lepas saat merah'}</div>
-          <div className="bar">
-            <i style={{ width: `${Math.min(tension, 100)}%`, background: tension > 75 ? '#ff4438' : tension < 20 ? '#7aa7c7' : '#ffc21a' }} />
+          <div className={`banner ${surging ? 'surge' : ''}`}>
+            {surging ? '«« Target melawan! »»' : 'Tahan REEL, lepas saat merah'}
           </div>
-          <div>Tegangan tali</div>
-          <div className="bar"><i style={{ width: `${progress}%`, background: '#3fd07a' }} /></div>
-          <div>Tarikan {Math.floor(progress)}%</div>
+          <div className="meter">
+            <img src="./img/icon_fish.webp" alt="" />
+            <div className="track"><i className={color} style={{ width: `${Math.min(tension, 100)}%` }} /></div>
+          </div>
+          <div className="label">Tegangan tali</div>
+          <div className="meter">
+            <img src="./img/icon_rod.webp" alt="" />
+            <div className="track"><i className="progress" style={{ width: `${progress}%` }} /></div>
+          </div>
+          <div className="label pull">⚡ Tarikan {Math.floor(progress)}%</div>
         </div>
       )}
     </>

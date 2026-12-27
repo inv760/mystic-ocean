@@ -16,6 +16,12 @@ export default function MiniMap({ data }: { data: Telemetry }) {
     const px = (x: number) => 80 + (x - data.x) * 1.2;
     const pz = (z: number) => 80 + (z - data.z) * 1.2;
     ctx.clearRect(0, 0, 160, 160);
+    ctx.strokeStyle = '#4fc3ff55';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const r of [26, 52, 76]) { ctx.moveTo(80 + r, 80); ctx.arc(80, 80, r, 0, Math.PI * 2); }
+    ctx.moveTo(80, 4); ctx.lineTo(80, 156); ctx.moveTo(4, 80); ctx.lineTo(156, 80);
+    ctx.stroke();
     ctx.strokeStyle = '#bfefff';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -36,7 +42,8 @@ export default function MiniMap({ data }: { data: Telemetry }) {
     ctx.lineTo(-8, 10);
     ctx.fill();
     ctx.restore();
-    ctx.fillText('N', 76, 14);
+    ctx.font = 'bold 14px system-ui';
+    ctx.fillText('N', 75, 17);
   }, [data]);
 
   return <canvas ref={canvas} width={160} height={160} className="minimap" />;

@@ -4,10 +4,11 @@ import type { CameraPose } from './FishingView';
 /** Kamera di belakang perahu; geser satu jari untuk melihat sekeliling, cubit untuk zoom. */
 export class CameraController {
   private yaw = 0;
-  private pitch = 0.32;
+  private pitch = 0.17;
   private distance = 16;
   private pointers = new Map<number, { x: number; y: number }>();
   private target = new THREE.Vector3();
+  private cut = '';
 
   constructor(private camera: THREE.PerspectiveCamera, private el: HTMLElement) {
     el.addEventListener('pointerdown', this.down);
@@ -18,7 +19,7 @@ export class CameraController {
 
   reset(): void {
     this.yaw = 0;
-    this.pitch = 0.32;
+    this.pitch = 0.17;
     this.distance = 16;
   }
 
@@ -45,28 +46,38 @@ export class CameraController {
       this.distance = THREE.MathUtils.clamp(this.distance * (before / Math.max(this.spread(), 1)), 9, 30);
     } else {
       this.yaw -= dx * 0.005;
-      this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.004, 0.08, 1.2);
+      this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.004, 0.07, 1.2);
     }
   };
 
-  update(dt: number, boat: THREE.Vector3, heading: number, pose: CameraPose | null): void {
+  update(dt: number, boat: THREE.Vector3, heading: number, pose: CameraPose | null, tilt: { x: number; y: number }): void {
     let desired: THREE.Vector3;
     let look: THREE.Vector3;
     if (pose) {
       desired = pose.position;
       look = pose.target;
     } else {
-      const a = heading + this.yaw;
-      look = new THREE.Vector3(boat.x, boat.y + 2, boat.z);
+      const a = heading + this.yaw + tilt.x * 0.12;
+      look = new THREE.Vector3(boat.x, boat.y + 2.6, boat.z);
       const flat = Math.cos(this.pitch) * this.distance;
       desired = new THREE.Vector3(
         look.x + Math.sin(a) * flat,
-        look.y + Math.sin(this.pitch) * this.distance,
+        look.y + Math.sin(this.pitch + tilt.y * 0.035) * this.distance,
         look.z + Math.cos(a) * flat,
       );
     }
-    this.camera.position.lerp(desired, 1 - Math.exp(-dt * (pose ? 3.5 : 7)));
-    this.target.lerp(look, 1 - Math.exp(-dt * 8));
+    const cut = pose?.cut ?? '';
+    if (pose) {
+      // gyro menggeser kamera sedikit ke samping/atas-bawah
+      const right = new THREE.Vector3().subVectors(look, desired).cross(this.camera.up).normalize();
+      desired = desired.clone().addScaledVector(right, tilt.x * 0.45);
+      desired.y -= tilt.y * 0.2;
+    }
+    // ganti pengambilan gambar = potong langsung (kecuali kembali ke kamera bebas)
+    const snap = cut !== this.cut && cut !== '' && cut !== 'wait';
+    this.cut = cut;
+    this.camera.position.lerp(desired, snap ? 1 : 1 - Math.exp(-dt * (pose ? 3.5 : 7)));
+    this.target.lerp(look, snap ? 1 : 1 - Math.exp(-dt * 8));
     this.camera.lookAt(this.target);
   }
 

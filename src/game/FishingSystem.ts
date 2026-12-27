@@ -24,6 +24,8 @@ export class FishingSystem {
   surging = false;
   message = '';
   result: Catch | null = null;
+  /** ukuran tangkapan sudah ditentukan sejak lempar, agar bisa ditampilkan saat melawan */
+  hooked: Catch | null = null;
   /** waktu sejak fase terakhir dimulai */
   t = 0;
   reeling = false;
@@ -46,6 +48,9 @@ export class FishingSystem {
   cast(bait: Bait): void {
     if (this.phase !== 'idle') return;
     this.target = pickCreature(bait, this.rng);
+    const k = this.rng();
+    const lerp = (r: [number, number]) => Math.round((r[0] + (r[1] - r[0]) * k) * 10) / 10;
+    this.hooked = { creature: this.target, length: lerp(this.target.length), weight: lerp(this.target.weight) };
     this.result = null;
     this.message = '';
     this.tension = this.progress = 0;
@@ -146,10 +151,8 @@ export class FishingSystem {
     if (this.tension >= 100) this.cancel('Senar putus! Lepaskan REEL saat bar merah.');
     else if (this.slack > 2.5) this.cancel('Senar terlalu kendur, lolos.');
     else if (this.progress >= 100) {
-      const k = this.rng();
-      const lerp = (r: [number, number]) => Math.round((r[0] + (r[1] - r[0]) * k) * 10) / 10;
       this.progress = 100;
-      this.result = { creature: c, length: lerp(c.length), weight: lerp(c.weight) };
+      this.result = this.hooked;
       this.reeling = this.surging = false;
       this.go('caught');
       this.emit('caught', c);

@@ -14,18 +14,24 @@ export function createFisherman(): THREE.Group {
   const jacket = mat('#27384d'), pants = mat('#333026'), skin = mat('#b9825c', 0.6);
   const hair = mat('#17100c'), dark = mat('#14171a', 0.6), vest = mat('#3f4636');
 
+  // dua posisi tangan: memegang joran, atau mengangkat tangkapan
+  const rodArms = new THREE.Group(), holdArms = new THREE.Group();
+  let parent: THREE.Group = figure;
+  figure.add(rodArms, holdArms);
+  holdArms.visible = false;
+
   const limb = (a: THREE.Vector3, b: THREE.Vector3, r: number, m: THREE.Material) => {
     const d = b.clone().sub(a);
     const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, d.length(), 8, 20), m);
     mesh.position.copy(a).addScaledVector(d, 0.5);
     mesh.quaternion.setFromUnitVectors(v(0, 1, 0), d.normalize());
-    figure.add(mesh);
+    parent.add(mesh);
   };
   const ball = (p: THREE.Vector3, r: number, m: THREE.Material, sx = 1, sy = 1, sz = 1) => {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 24), m);
     mesh.position.copy(p);
     mesh.scale.set(sx, sy, sz);
-    figure.add(mesh);
+    parent.add(mesh);
   };
 
   const torso = new THREE.Mesh(
@@ -47,12 +53,20 @@ export function createFisherman(): THREE.Group {
     limb(v(s * 0.14, 0.43, -0.03), v(s * 0.15, 0.08, 0.01), 0.068, pants);
     ball(v(s * 0.15, 0.05, -0.05), 0.08, dark, 1, 0.7, 1.7);
   }
+  parent = rodArms;
   limb(v(-0.23, 1.3, 0), v(-0.26, 1.04, -0.14), 0.065, jacket);
   limb(v(-0.26, 1.04, -0.14), v(0.06, 0.98, -0.39), 0.05, jacket);
   limb(v(0.23, 1.3, 0), v(0.29, 1.06, -0.12), 0.065, jacket);
   limb(v(0.29, 1.06, -0.12), v(0.16, 1.05, -0.4), 0.05, jacket);
   ball(v(0.07, 0.98, -0.4), 0.048, dark);
   ball(v(0.15, 1.05, -0.42), 0.048, skin);
+  parent = holdArms;
+  for (const s of [-1, 1]) {
+    limb(v(s * 0.23, 1.3, 0), v(s * 0.32, 1.08, -0.2), 0.065, jacket);
+    limb(v(s * 0.32, 1.08, -0.2), v(s * 0.24, 1.14, -0.54), 0.05, jacket);
+    ball(v(s * 0.23, 1.16, -0.57), 0.052, skin);
+  }
+  parent = figure;
 
   limb(v(0, 1.4, 0), v(0, 1.47, -0.01), 0.055, skin);
   ball(v(0, 1.6, -0.01), 0.118, skin, 0.92, 1.08, 1);
@@ -65,6 +79,10 @@ export function createFisherman(): THREE.Group {
     if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
   });
   root.add(figure);
+  root.userData.hold = (on: boolean) => {
+    holdArms.visible = on;
+    rodArms.visible = !on;
+  };
 
   new GLTFLoader().load(
     './models/fisherman.glb',

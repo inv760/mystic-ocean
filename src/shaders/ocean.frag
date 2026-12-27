@@ -2,6 +2,8 @@ uniform float uTime;
 uniform vec3 uSunDir;
 uniform vec3 uDeep;
 uniform vec3 uShallow;
+uniform vec3 uHorizon;
+uniform vec3 uZenith;
 uniform vec4 uBoat;      // x, z, heading, kecepatan
 uniform vec4 uRipple;    // x, z, umur (detik), kekuatan
 uniform int uDetail;     // jumlah oktaf normal map prosedural
@@ -41,9 +43,9 @@ float hullHalfWidth(float z) {
 
 vec3 sky(vec3 r) {
   float y = max(r.y, 0.0);
-  vec3 col = mix(vec3(0.78, 0.84, 0.90), vec3(0.16, 0.40, 0.72), pow(y, 0.55));
+  vec3 col = mix(uHorizon, uZenith, pow(y, 0.5));
   float s = max(dot(r, uSunDir), 0.0);
-  return col + vec3(1.0, 0.72, 0.40) * (pow(s, 8.0) * 0.35);
+  return col + vec3(1.0, 0.92, 0.75) * (pow(s, 40.0) * 0.3);
 }
 
 void main() {
@@ -85,11 +87,11 @@ void main() {
   vec3 col = mix(body, reflected, fresnel);
 
   vec3 hv = normalize(uSunDir + v);
-  col += vec3(1.0, 0.85, 0.6) * pow(max(dot(n, hv), 0.0), 320.0) * 5.0;
+  col += vec3(1.0, 0.95, 0.82) * (pow(max(dot(n, hv), 0.0), 320.0) * 6.0 + pow(max(dot(n, hv), 0.0), 60.0) * 0.22);
 
   // Buih di puncak gelombang, tepi lambung, dan jejak buritan
   float fn = noise(vWorld.xz * 3.5 + uTime * 0.4) * noise(vWorld.xz * 9.0 - uTime * 0.7);
-  float crest = smoothstep(0.62, 1.15, vCrest);
+  float crest = smoothstep(0.45, 1.05, vCrest);
   float edge = half_w > 0.0 ? 1.0 - smoothstep(0.0, 0.35, abs(local.x) - half_w * 0.84) : 0.0;
   float behind = local.y - 5.4;
   float wake = behind > 0.0
@@ -98,12 +100,13 @@ void main() {
   float foam = clamp((crest + edge * 0.5 + wake * clamp(abs(uBoat.w) / 3.0, 0.0, 1.0)) * smoothstep(0.12, 0.5, fn) * 2.0, 0.0, 1.0);
   col = mix(col, vec3(0.92, 0.96, 1.0), foam);
 
-  float haze = 1.0 - exp(-dist * 0.0045);
-  col = mix(col, sky(normalize(vec3(-v.x, 0.02, -v.z))), haze);
-
   // Transparan saat dilihat tegak lurus
   float alpha = max(mix(0.96, 1.0, pow(1.0 - ndv, 2.0)), foam);
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
+  // kabut ke warna cakrawala langit (setelah tonemapping agar menyatu dengan gambar)
+  float haze = 1.0 - exp(-max(dist - 25.0, 0.0) * 0.0042);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, uHorizon, haze);
+  gl_FragColor.a = mix(gl_FragColor.a, 1.0, haze);
   #include <colorspace_fragment>
 }

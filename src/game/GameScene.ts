@@ -8,6 +8,8 @@ import { QUALITY } from './quality';
 import { input } from './inputState';
 import { FishingSystem, type Catch, type FishEvent, type Phase } from './FishingSystem';
 import { FishingView } from './FishingView';
+import { GyroSystem } from './GyroSystem';
+import { UnderwaterScene } from './UnderwaterScene';
 import type { HapticSystem } from './HapticSystem';
 import type { AudioSystem } from './AudioSystem';
 import type { Bait, Creature } from '../data/creatures';
@@ -16,6 +18,8 @@ export interface Telemetry { x: number; z: number; heading: number; speed: numbe
 
 export interface FishingState {
   phase: Phase; tension: number; progress: number; surging: boolean; message: string; result: Catch | null;
+  /** pengambilan gambar aktif dan apakah cut scene masih berjalan */
+  shot: 'surface' | 'under'; cine: boolean;
 }
 
 export class GameScene {
@@ -23,8 +27,8 @@ export class GameScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 2000);
-  private sunDir = new THREE.Vector3(-0.45, 0.32, -0.83).normalize();
-  private sun = new THREE.DirectionalLight('#ffd9a8', 3.2);
+  private sunDir = new THREE.Vector3(-0.47, 0.22, -0.855).normalize();
+  private sun = new THREE.DirectionalLight('#ffefd2', 3.0);
   private fill = new THREE.DirectionalLight('#bfd8ff', 1.3); // cahaya isian dari buritan
   private ocean: OceanSystem;
   private sky: SkySystem;
@@ -44,6 +48,9 @@ export class GameScene {
   private rippleAt = new THREE.Vector2();
   private rippleStrength = 0;
   private uiClock = 0;
+  private gyro = new GyroSystem();
+  private under = new UnderwaterScene();
+  private landed = true;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -129,8 +136,15 @@ export class GameScene {
   }
 
   private publish(): void {
-    const { phase, tension, progress, surging, message, result } = this.fishing;
-    this.onFishing({ phase, tension, progress, surging, message, result });
+    const { phase, tension, progress, surging, message, result, t } = this.fishing;
+    const cine = phase === 'caught' && t < this.fishView.cineLength();
+    this.onFishing({ phase, tension, progress, surging, message, result, shot: this.fishView.shot(this.fishing), cine });
+  }
+
+  /** Lewati cut scene. */
+  skipCine(): void {
+    if (this.fishing.phase === 'caught') this.fishing.t = Math.max(this.fishing.t, this.fishView.cineLength());
+    this.publish();
   }
 
   private ripple(strength: number): void {
@@ -146,10 +160,15 @@ export class GameScene {
     else if (e === 'splash') { view.onSplash(false); this.ripple(1); this.haptic.play('tap'); }
     else if (e === 'nibble') { this.ripple(0.6); this.haptic.play('nibble'); }
     else if (e === 'bite') { view.onSplash(false); this.ripple(1); this.haptic.play('bite'); }
-    else if (e === 'hooked') this.haptic.play('surge');
+    else if (e === 'hooked') {
+      const h = this.fishing.hooked!;
+      view.onHooked(h.creature, h.length);
+      this.haptic.play('surge');
+    }
     else if (e === 'surge' || e === 'attack' || e === 'strain') this.haptic.play(e);
     else if (e === 'caught' && c) {
       view.onCaught(c, this.fishing.result!.length);
+      this.landed = false;
       this.ripple(2);
       this.haptic.play(c.rarity === 'Legendaris' || c.rarity === 'Mitos' ? 'legendary' : 'caught');
     }
@@ -165,6 +184,7 @@ export class GameScene {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.under.resize(w, h);
   };
 
   private persist = () => {
@@ -184,6 +204,13 @@ export class GameScene {
       this.fishing.update(dt);
       if (this.fishing.phase === 'fight' && this.fishing.reeling) this.audio.reel();
       this.fishView.update(dt, this.time, this.fishing);
+      this.gyro.update(dt, this.time);
+      // suara mendarat di kapal
+      if (!this.landed && this.fishing.phase === 'caught' && this.fishing.t > 4.5) {
+        this.landed = true;
+        this.audio.splash(0.5);
+        this.haptic.play('surge');
+      }
       this.rippleAge += dt;
       this.saveClock += dt;
       if (this.saveClock > 3) {
@@ -192,7 +219,7 @@ export class GameScene {
       }
     }
     const { x, z, heading, speed } = this.boat;
-    this.view.update(dt, this.boat.position, heading, this.fishView.cameraPose(this.fishing));
+    this.view.update(dt, this.boat.position, heading, this.fishView.cameraPose(this.fishing), this.gyro);
     this.ocean.ripple(this.rippleAt.x, this.rippleAt.y, this.rippleAge, this.rippleStrength);
     this.uiClock += dt;
     if (this.uiClock > 0.06 && !this.paused) {
@@ -200,10 +227,16 @@ export class GameScene {
       this.publish();
     }
     this.ocean.update(this.time, x, z, heading, speed);
-    this.sky.update(this.time, this.camera.position);
+    this.sky.update(this.time, this.camera.position, this.gyro.x * 0.006);
     this.sun.target.position.copy(this.boat.position);
     this.sun.position.copy(this.boat.position).addScaledVector(this.sunDir, 30);
-    this.renderer.render(this.scene, this.camera);
+    const creature = this.fishView.creature;
+    if (creature && this.fishing.phase === 'fight' && this.fishView.shot(this.fishing) === 'under') {
+      this.under.update(this.paused ? 0 : dt, this.time, creature, this.fishing.surging, this.fishing.tension, this.gyro);
+      this.renderer.render(this.under.scene, this.under.camera);
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
 
     this.frames++;
     this.fpsClock += real;
@@ -230,6 +263,8 @@ export class GameScene {
     window.removeEventListener('resize', this.resize);
     document.removeEventListener('visibilitychange', this.persist);
     this.view.dispose();
+    this.gyro.dispose();
+    this.under.dispose();
     this.ocean.dispose();
     this.sky.dispose();
     this.fishView.dispose();

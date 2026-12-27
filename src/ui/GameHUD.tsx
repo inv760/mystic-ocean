@@ -19,16 +19,16 @@ export default function GameHUD({ data, paused, onPause, onSettings, onCamera, o
   return (
     <>
       <div className="top-left">
-        <div className="chip">Lv.{Math.floor(exp / 200) + 1} · {exp % 200}/200 · 🪙 {coins}</div>
-        <MiniMap data={data} />
-        <div className="chip">Tropical Ocean</div>
+        <div className="pill">Lv.{Math.floor(exp / 200) + 1} · {exp % 200}/200 <em>|</em> <i className="coin" /> {coins}</div>
+        <div className="radar"><MiniMap data={data} /><i /></div>
+        <div className="pill">Tropical Ocean</div>
       </div>
       <div className="top-right">
-        <span className="chip">{Math.abs(data.speed * 1.94).toFixed(1)} knot · {data.fps} FPS</span>
+        <span className="pill">⏱ {Math.abs(data.speed * 1.94).toFixed(1)} knot · {data.fps} FPS</span>
         <button onClick={onCollection}>Koleksi</button>
         <button onClick={onCamera}>Kamera</button>
         <button onClick={onSettings}>Setelan</button>
-        <button onClick={onPause} aria-label="Jeda">{paused ? '▶' : '❚❚'}</button>
+        <button className="round" onClick={onPause} aria-label="Jeda">{paused ? '▶' : '❚❚'}</button>
       </div>
       {!fishing && <Joystick onGrab={onGrab} />}
     </>
