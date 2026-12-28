@@ -37,6 +37,7 @@ export class FishingSystem {
   private feint = false;
   private slack = 0;
   private strainIn = 0;
+  private recent: string[] = [];
 
   constructor(private emit: (e: FishEvent, c: Creature | null) => void, private rng: () => number = Math.random) {}
 
@@ -45,9 +46,10 @@ export class FishingSystem {
     this.t = 0;
   }
 
-  cast(bait: Bait): void {
+  cast(bait: Bait, known: Record<string, unknown> = {}): void {
     if (this.phase !== 'idle') return;
-    this.target = pickCreature(bait, this.rng);
+    this.target = pickCreature(bait, this.rng, this.recent, known);
+    this.recent = [...this.recent, this.target.id].slice(-7);
     const k = this.rng();
     const lerp = (r: [number, number]) => Math.round((r[0] + (r[1] - r[0]) * k) * 10) / 10;
     this.hooked = { creature: this.target, length: lerp(this.target.length), weight: lerp(this.target.weight) };

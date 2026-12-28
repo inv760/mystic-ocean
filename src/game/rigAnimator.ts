@@ -51,9 +51,9 @@ export function rigAnimator(root: THREE.Object3D, mermaid: boolean, tailScale = 
     if (!mermaid) {
       if (pose === 'hang') {
         // menggelepar di ujung kail: sentakan keras bergantian dengan geliat pelan
-        const jerk = 0.55 + Math.pow(Math.max(0, Math.sin(t * 1.9)), 2) * 1.1;
+        const jerk = 0.9 + Math.pow(Math.max(0, Math.sin(t * 2.6)), 2) * 1.3;
         [0.1, 0.2, 0.3, 0.42].forEach((a, i) => set(`spine${i + 1}`,
-          Math.sin(t * 9 - i * 0.8 + 1.6) * a * 0.7 * jerk, Math.sin(t * 11 - i * 0.9) * a * jerk, 0, 0.3));
+          Math.sin(t * 9 - i * 0.8 + 1.6) * a * 0.7 * jerk * tailScale, Math.sin(t * 11 - i * 0.9) * a * jerk * tailScale, 0, 0.3));
         const flap = Math.sin(t * 13) * 0.5 * jerk;
         set('wingP', 0, 0, flap, 0.3);
         set('wingN', 0, 0, -flap, 0.3);
@@ -64,7 +64,7 @@ export function rigAnimator(root: THREE.Object3D, mermaid: boolean, tailScale = 
       const w = pose === 'air' ? 10 : pose === 'swim' ? 8 : 6;
       // di dek/tangan: meronta dalam kedutan, bukan gelombang terus-menerus
       const burst = pose === 'deck' ? 0.35 + Math.pow(Math.max(0, Math.sin(t * 2.1)), 3) * 1.3 : 1;
-      [0.06, 0.15, 0.25, 0.38].forEach((a, i) => set(`spine${i + 1}`, 0, Math.sin(t * w - i * 0.9) * a * strength * burst, 0, 0.3));
+      [0.06, 0.15, 0.25, 0.38].forEach((a, i) => set(`spine${i + 1}`, 0, Math.sin(t * w - i * 0.9) * a * strength * burst * tailScale, 0, 0.3));
       const flap = Math.sin(t * (pose === 'air' ? 11 : 3)) * (pose === 'air' ? 0.65 : 0.18);
       set('wingP', 0, 0, flap, 0.3);
       set('wingN', 0, 0, -flap, 0.3);

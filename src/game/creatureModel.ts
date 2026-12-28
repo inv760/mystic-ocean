@@ -1,11 +1,19 @@
-// Model GLB bertulang (public/models). Beberapa spesies masih berbagi model.
+// Model GLB bertulang (public/models).
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Creature } from '../data/creatures';
 import { rigAnimator, type Pose } from './rigAnimator';
 
 // mulut yang tidak bisa ditebak dari ujung depan (ada sungut panjang)
-const MOUTH: Record<string, [number, number, number]> = { udang_naga: [0, 0.09, -0.36] };
+const MOUTH: Record<string, [number, number, number]> = {
+  udang_naga: [0, 0.09, -0.36],
+  siren_abyss: [0, 0.4, 0.05], // berbadan tegak: kail di mulut wajahnya
+};
+// badan bercangkang/kaku tidak boleh meliuk seperti ikan
+const FLEX: Record<string, number> = {
+  mermaid_ratu: 0.35, penyu_kembar: 0.12, siput_kosmik: 0.2, buntal_emas: 0.25, peri_ubur: 0.7, naga_merak: 0.7,
+};
+const KEEP = 5; // model yang disimpan di memori
 
 const cache = new Map<string, Promise<GLTF>>();
 function load(name: string): Promise<GLTF> {
@@ -13,9 +21,25 @@ function load(name: string): Promise<GLTF> {
   if (!p) {
     p = new GLTFLoader().loadAsync(`./models/${name}.glb`);
     p.catch(() => cache.delete(name));
-    cache.set(name, p);
+  } else cache.delete(name); // pindah ke urutan terbaru
+  cache.set(name, p);
+  while (cache.size > KEEP) {
+    const [old, gone] = cache.entries().next().value!;
+    cache.delete(old);
+    gone.then(free).catch(() => undefined);
   }
   return p;
+}
+
+function free(gltf: GLTF): void {
+  gltf.scene.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry.dispose();
+    const m = o.material as THREE.MeshStandardMaterial;
+    for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap]) t?.dispose();
+    m.dispose();
+    if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
+  });
 }
 
 /** Unduh model sejak kail dilempar agar sudah tampil saat ikan melawan. */
@@ -35,11 +59,15 @@ export class CreatureModel {
   readonly mouth = new THREE.Vector3(0, 0, -0.5);
   private animate: (time: number, strength: number, pose: Pose) => void = () => undefined;
   private disposed = false;
+  readonly category: Creature['category'];
 
   constructor(creature: Creature, readonly length: number) {
     this.isMermaid = creature.category === 'mermaid' || creature.model === 'siren_abyss'; // berbadan tegak
     this.halfHeight = this.isMermaid ? 0.1 : 0.14;
     this.group.scale.setScalar(length);
+    this.category = creature.category;
+    const fixed = MOUTH[creature.model!];
+    if (fixed) this.mouth.set(...fixed);
     load(creature.model!)
       .then((gltf) => {
         if (this.disposed) return;
@@ -53,16 +81,14 @@ export class CreatureModel {
             o.receiveShadow = true;
           }
         });
-        this.animate = rigAnimator(scene, this.isMermaid, creature.model === 'mermaid_ratu' ? 0.35 : 1);
+        this.animate = rigAnimator(scene, this.isMermaid, FLEX[creature.model!] ?? 1);
         this.animate(0, 0, 'swim'); // kembalikan tulang ke posisi diam sebelum diukur
         scene.removeFromParent();
         scene.updateMatrixWorld(true);
         if (this.isMermaid) this.hipY = scene.getObjectByName('tail1')?.getWorldPosition(new THREE.Vector3()).y ?? 0;
         else {
           this.halfHeight = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()).y / 2 || 0.14;
-          const fixed = MOUTH[creature.model!];
-          if (fixed) this.mouth.set(...fixed);
-          else this.findMouth(scene);
+          if (!fixed) this.findMouth(scene);
         }
         this.group.add(scene);
       })

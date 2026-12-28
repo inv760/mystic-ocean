@@ -57,7 +57,11 @@ button.active, button.primary { background: linear-gradient(#2fa8ff, #0b62c4); }
 .cine i:nth-child(2) { bottom: 0; }
 @keyframes bars { from { height: 0; } }
 .skip { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: 12vh; min-height: 40px; }
-.catch { position: fixed; right: max(14px, env(safe-area-inset-right)); top: 62px; bottom: 12px; width: min(250px, 36vw); justify-content: center; gap: 8px; }
+.catch { position: fixed; right: max(14px, env(safe-area-inset-right)); top: 62px; bottom: 12px; width: min(250px, 36vw); justify-content: safe center; gap: 8px; }
+.lore { margin: 4px 0 0; font: italic 12px/1.4 Georgia, serif; color: #b8d4e6; text-align: center; }
+.secret { margin: 8px 0; }
+.secret:disabled { opacity: 0.6; }
+.lastpage { width: min(560px, 88vw); margin-bottom: 12px; padding: 6px 18px; border-radius: 10px; background: #e9dfc4; color: #2c2115; font: italic 15px/1.5 Georgia, serif; flex-shrink: 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; width: min(720px, 92vw); }
 .card { background: #0b2f4d; border-radius: 12px; padding: 8px; font-size: 12px; }
 .card b { display: block; font-size: 13px; }

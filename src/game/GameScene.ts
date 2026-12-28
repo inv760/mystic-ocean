@@ -87,6 +87,10 @@ export class GameScene {
     this.boat = new BoatController(save.boat.x, save.boat.z, save.boat.heading);
     this.view = new CameraController(this.camera, canvas);
     this.fishView = new FishingView(this.boat.group);
+    this.fishView.onLunge = () => {
+      this.haptic.play('surge');
+      this.audio.event('attack', false, false);
+    };
 
     this.fill.position.set(0.4, 0.5, 1);
     const sc = this.sun.shadow.camera;
@@ -139,7 +143,7 @@ export class GameScene {
   cast(bait: Bait): void {
     this.boat.speed = 0;
     this.view.reset();
-    this.fishing.cast(bait);
+    this.fishing.cast(bait, loadSave().catches);
     this.publish();
   }
 
@@ -261,7 +265,7 @@ export class GameScene {
     if (close) this.fill.position.set(close.x, 0.5, close.z);
     else this.fill.position.set(0.4, 0.5, 1);
     this.fill.color.set(close ? '#cfe0ff' : '#5a76b0');
-    this.fill.intensity = close ? 2 : 0.3;
+    this.fill.intensity = close ? 3.2 : 0.3;
     // api lentera berkedip tak menentu, sesekali hampir padam
     (this.boat.group.userData.lamps as THREE.Group[]).forEach((lamp, i) => {
       const t = this.time * 9 + i * 37;

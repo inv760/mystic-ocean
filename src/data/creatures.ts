@@ -19,8 +19,6 @@ const c = (
   length: [number, number], weight: [number, number],
 ): Creature => ({
   category, id, name, rarity, color, habitat, length, weight,
-  // sementara semua spesies memakai GLB yang ada; model khusus menyusul
-  model: category === 'monster' ? 'koi_naga' : 'ikan_terbang',
 });
 
 const BIRU = ['ocean', 'ice', 'crystal', 'moonlight', 'abyss', 'deepsea', 'celestial'];
@@ -28,53 +26,73 @@ const PINK = ['sakura', 'pearl', 'coral'];
 const EMAS = ['golden', 'fire'];
 const RATU = ['royal', 'ancient', 'angel', 'secret'];
 const m = (id: string, name: string, rarity: Rarity, color: string, habitat: string): Creature => ({
-  ...c('mermaid', `mermaid_${id}`, `${name} Mermaid`, rarity, color, habitat, [1.7, 3.0], [50, 95]),
+  ...c('mermaid', `mermaid_${id}`, `Duyung ${name}`, rarity, color, habitat, [1.7, 3.0], [50, 95]),
   model: PINK.includes(id) ? 'mermaid_pink' : EMAS.includes(id) ? 'mermaid_emas' : RATU.includes(id) ? 'mermaid_ratu' : BIRU.includes(id) ? 'mermaid_biru' : 'mermaid_ungu',
 });
 
 export const CREATURES: Creature[] = [
   { ...c('fish', 'ikan_terbang', 'Ikan Terbang Safir', 'Umum', '#3f8fd0', 'Tropical Ocean', [0.7, 1.2], [1, 7]), model: 'ikan_terbang' },
   { ...c('fish', 'koi_naga', 'Koi Naga Emas', 'Langka', '#f08a2c', 'Tropical Ocean', [0.8, 1.3], [4, 18]), model: 'koi_naga' },
-  c('fish', 'sarden_perak', 'Sarden Perak', 'Umum', '#9fb8c8', 'Tropical Ocean', [0.3, 0.5], [0.3, 1]),
-  c('fish', 'kakap_merah', 'Kakap Merah', 'Umum', '#c4513f', 'Tropical Ocean', [0.4, 0.8], [1, 6]),
-  c('fish', 'ikan_lentera', 'Ikan Lentera', 'Langka', '#e0b23c', 'Deep Abyss', [0.5, 0.9], [2, 8]),
-  c('big', 'tuna_biru', 'Tuna Sirip Biru', 'Langka', '#2f5f96', 'Tropical Ocean', [1.4, 2.4], [80, 250]),
-  c('big', 'marlin', 'Marlin Raksasa', 'Epik', '#27457a', 'Tropical Ocean', [2.2, 3.6], [150, 450]),
   { ...c('fish', 'ikan_kaki', 'Ikan Kaki Enam', 'Langka', '#6f95c8', 'Crystal Coral Reef', [0.5, 0.9], [2, 9]), model: 'ikan_kaki' },
   { ...c('fish', 'udang_naga', 'Udang Naga', 'Epik', '#f2652a', 'Volcanic Ocean', [0.6, 1.2], [2, 11]), model: 'udang_naga' },
   { ...c('monster', 'belut_abyss', 'Belut Tengkorak', 'Epik', '#2c3a2e', 'Deep Abyss', [3, 5], [90, 200]), model: 'ular_tengkorak' },
   { ...c('monster', 'leviathan_muda', 'Kraken Muda', 'Legendaris', '#3b1f45', 'Ghost Ship', [4, 7], [500, 1200]), model: 'kraken' },
   { ...c('monster', 'siren_abyss', 'Siren Abyss', 'Legendaris', '#2f3d55', 'Deep Abyss', [2.2, 3.4], [80, 160]), model: 'siren_abyss' },
-  m('ocean', 'Ocean', 'Langka', '#1d9fb0', 'Mermaid Sanctuary'),
-  m('coral', 'Coral', 'Langka', '#e0705f', 'Crystal Coral Reef'),
-  m('emerald', 'Emerald', 'Langka', '#1f9a5e', 'Tropical Ocean'),
-  m('pearl', 'Pearl', 'Langka', '#e8e2d8', 'Mermaid Sanctuary'),
+  { ...c('fish', 'mas_lentera', 'Mas Lentera', 'Umum', '#ffd25e', 'Tropical Ocean', [0.3, 0.6], [0.4, 2]), model: 'mas_lentera' },
+  { ...c('fish', 'buntal_emas', 'Buntal Duri Emas', 'Umum', '#e6b23a', 'Crystal Coral Reef', [0.3, 0.7], [1, 5]), model: 'buntal_emas' },
+  { ...c('fish', 'arwah_tulang', 'Arwah Ikan Tulang', 'Umum', '#c9d6c8', 'Ghost Ship', [0.5, 1.1], [0.5, 4]), model: 'arwah_tulang' },
+  { ...c('fish', 'siput_kosmik', 'Siput Kosmik', 'Langka', '#8a6fe0', 'Crystal Coral Reef', [0.5, 1.0], [3, 14]), model: 'siput_kosmik' },
+  { ...c('fish', 'peri_ubur', 'Peri Ubur-ubur', 'Epik', '#8fd8ff', 'Mermaid Sanctuary', [0.5, 1.0], [1, 6]), model: 'peri_ubur' },
+  { ...c('big', 'penyu_kembar', 'Penyu Kembar Rasi', 'Langka', '#3fa58a', 'Tropical Ocean', [1.3, 2.3], [90, 260]), model: 'penyu_kembar' },
+  { ...c('big', 'sisik_gading', 'Sisik Pedang Gading', 'Langka', '#e6dcc0', 'Frozen Ocean', [1.6, 2.8], [70, 220]), model: 'sisik_gading' },
+  { ...c('big', 'naga_merak', 'Naga Merak Aqualume', 'Legendaris', '#2fc9d6', 'Atlantis Kingdom', [1.8, 3.0], [120, 340]), model: 'naga_merak' },
+  { ...c('monster', 'rahang_neon', 'Rahang Neon Palung', 'Epik', '#39e6c0', 'Deep Abyss', [1.4, 2.6], [60, 190]), model: 'rahang_neon' },
+  { ...c('monster', 'leviathan_merah', 'Leviathan Sisik Merah', 'Legendaris', '#c22a2a', 'Volcanic Ocean', [3, 5], [600, 1500]), model: 'leviathan_merah' },
+  { ...c('monster', 'leviathan_zamrud', 'Leviathan Zamrud', 'Legendaris', '#1f9a62', 'Deep Abyss', [3.5, 6], [700, 1800]), model: 'leviathan_zamrud' },
+  { ...c('monster', 'orca_palung', 'Orca Pemangsa Palung', 'Mitos', '#1c2338', 'Deep Abyss', [4, 6.5], [900, 2600]), model: 'orca_palung' },
+  m('ocean', 'Samudra', 'Langka', '#1d9fb0', 'Mermaid Sanctuary'),
+  m('coral', 'Karang', 'Langka', '#e0705f', 'Crystal Coral Reef'),
+  m('emerald', 'Zamrud', 'Langka', '#1f9a5e', 'Tropical Ocean'),
+  m('pearl', 'Mutiara', 'Langka', '#e8e2d8', 'Mermaid Sanctuary'),
   m('sakura', 'Sakura', 'Epik', '#ef9ac0', 'Mermaid Sanctuary'),
-  m('ice', 'Ice', 'Epik', '#a8e4f5', 'Frozen Ocean'),
-  m('fire', 'Fire', 'Epik', '#e8561f', 'Volcanic Ocean'),
-  m('golden', 'Golden', 'Epik', '#e2b33a', 'Atlantis Kingdom'),
-  m('crystal', 'Crystal', 'Epik', '#b9d8ff', 'Crystal Coral Reef'),
-  m('moonlight', 'Moonlight', 'Epik', '#8d9be0', 'Mermaid Sanctuary'),
-  m('abyss', 'Abyss', 'Legendaris', '#1b2350', 'Deep Abyss'),
-  m('shadow', 'Shadow', 'Legendaris', '#2a2a33', 'Ghost Ship'),
-  m('deepsea', 'Deep Sea', 'Legendaris', '#0f4f6b', 'Deep Abyss'),
-  m('vampire', 'Vampire', 'Legendaris', '#7a1426', 'Ghost Ship'),
-  m('rainbow', 'Rainbow', 'Legendaris', '#c060e0', 'Tropical Ocean'),
-  m('royal', 'Royal', 'Legendaris', '#5b2fb0', 'Atlantis Kingdom'),
-  m('ancient', 'Ancient', 'Legendaris', '#7c6a3a', 'Atlantis Kingdom'),
-  m('angel', 'Angel', 'Mitos', '#f5f0ff', 'Secret Mermaid Kingdom'),
-  m('celestial', 'Celestial', 'Mitos', '#6fd0ff', 'Secret Mermaid Kingdom'),
-  m('secret', 'Secret Legendary', 'Mitos', '#ffd86b', 'Secret Mermaid Kingdom'),
+  m('ice', 'Es Abadi', 'Epik', '#a8e4f5', 'Frozen Ocean'),
+  m('fire', 'Bara', 'Epik', '#e8561f', 'Volcanic Ocean'),
+  m('golden', 'Emas', 'Epik', '#e2b33a', 'Atlantis Kingdom'),
+  m('crystal', 'Kristal', 'Epik', '#b9d8ff', 'Crystal Coral Reef'),
+  m('moonlight', 'Cahaya Bulan', 'Epik', '#8d9be0', 'Mermaid Sanctuary'),
+  m('abyss', 'Palung', 'Legendaris', '#1b2350', 'Deep Abyss'),
+  m('shadow', 'Bayangan', 'Legendaris', '#2a2a33', 'Ghost Ship'),
+  m('deepsea', 'Laut Dalam', 'Legendaris', '#0f4f6b', 'Deep Abyss'),
+  m('vampire', 'Vampir', 'Legendaris', '#7a1426', 'Ghost Ship'),
+  m('rainbow', 'Pelangi', 'Legendaris', '#c060e0', 'Tropical Ocean'),
+  m('royal', 'Ratu', 'Legendaris', '#5b2fb0', 'Atlantis Kingdom'),
+  m('ancient', 'Purba', 'Legendaris', '#7c6a3a', 'Atlantis Kingdom'),
+  m('angel', 'Malaikat', 'Mitos', '#f5f0ff', 'Secret Mermaid Kingdom'),
+  m('celestial', 'Rasi Bintang', 'Mitos', '#6fd0ff', 'Secret Mermaid Kingdom'),
+  m('secret', 'yang Tak Bernama', 'Mitos', '#ffd86b', 'Secret Mermaid Kingdom'),
 ];
 
-const WEIGHT: Record<Rarity, number> = { Umum: 100, Langka: 30, Epik: 9, Legendaris: 2.5, Mitos: 0.6 };
-const LUCK: Record<Bait, number> = { Cacing: 1, Udang: 2, Mutiara: 5 };
 export const VALUE: Record<Rarity, number> = { Umum: 20, Langka: 80, Epik: 250, Legendaris: 900, Mitos: 3000 };
 
-/** Umpan mewah menaikkan peluang tangkapan langka dan mermaid. */
-export function pickCreature(bait: Bait, rng: () => number = Math.random): Creature {
-  const odds = CREATURES.map((x) =>
-    WEIGHT[x.rarity] * (x.rarity === 'Umum' ? 1 : LUCK[bait]) * (x.category === 'mermaid' ? 0.45 : 1));
+// bobot di dalam kelompoknya; dibuat landai agar tangkapan tidak itu-itu saja
+const TIER: Record<Rarity, number> = { Umum: 10, Langka: 7, Epik: 4.5, Legendaris: 2.8, Mitos: 1.2 };
+const LUCK: Record<Bait, number> = { Cacing: 1, Udang: 1.4, Mutiara: 2.4 };
+const MERMAID_CHANCE: Record<Bait, number> = { Cacing: 0.22, Udang: 0.28, Mutiara: 0.4 };
+
+/**
+ * Pilih tangkapan. Makhluk non-duyung jauh lebih sering, yang baru saja terpancing
+ * tidak diulang, dan yang belum ada di koleksi diutamakan.
+ */
+export function pickCreature(
+  bait: Bait, rng: () => number = Math.random, recent: readonly string[] = [], known: Record<string, unknown> = {},
+): Creature {
+  const mermaid = rng() < MERMAID_CHANCE[bait];
+  const group = CREATURES.filter((x) => (x.category === 'mermaid') === mermaid && !recent.includes(x.id));
+  const last = CREATURES.find((x) => x.id === recent[recent.length - 1])?.model;
+  const fresh = group.filter((x) => x.model !== last);
+  const pool = fresh.length ? fresh : group;
+  const odds = pool.map((x) =>
+    TIER[x.rarity] * (x.rarity === 'Umum' || x.rarity === 'Langka' ? 1 : LUCK[bait]) * (known[x.id] ? 1 : 2));
   let r = rng() * odds.reduce((a, b) => a + b, 0);
-  return CREATURES.find((_, i) => (r -= odds[i]) <= 0) ?? CREATURES[0];
+  return pool.find((_, i) => (r -= odds[i]) <= 0) ?? pool[0];
 }

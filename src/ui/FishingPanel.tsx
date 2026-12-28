@@ -1,4 +1,5 @@
 import type { Bait } from '../data/creatures';
+import { LORE } from '../data/lore';
 import type { FishingState } from '../game/GameScene';
 
 interface Props {
@@ -30,7 +31,7 @@ export default function FishingPanel({ state, bait, onBait, onCast, onReel, onCa
         <span className="pill">{c.rarity}</span>
         <b>{c.name}</b>
         <div>Panjang {result.length} m · Berat {result.weight} kg</div>
-        <small>Beberapa spesies masih berbagi model.</small>
+        <p className="lore">“{LORE[c.id]}”</p>
         <button className="primary" onClick={() => onResolve(true)}>Simpan ke Koleksi</button>
         <button onClick={() => onResolve(false)}>Lepaskan (EXP x2)</button>
       </div>
