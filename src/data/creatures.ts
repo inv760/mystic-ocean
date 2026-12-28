@@ -24,9 +24,11 @@ const c = (
 });
 
 const BIRU = ['ocean', 'ice', 'crystal', 'moonlight', 'abyss', 'deepsea', 'celestial'];
+const EMAS = ['golden', 'coral', 'fire', 'sakura'];
+const RATU = ['royal', 'ancient', 'angel', 'secret', 'pearl'];
 const m = (id: string, name: string, rarity: Rarity, color: string, habitat: string): Creature => ({
   ...c('mermaid', `mermaid_${id}`, `${name} Mermaid`, rarity, color, habitat, [1.7, 3.0], [50, 95]),
-  model: BIRU.includes(id) ? 'mermaid_biru' : 'mermaid_ungu',
+  model: EMAS.includes(id) ? 'mermaid_emas' : RATU.includes(id) ? 'mermaid_ratu' : BIRU.includes(id) ? 'mermaid_biru' : 'mermaid_ungu',
 });
 
 export const CREATURES: Creature[] = [
@@ -37,8 +39,10 @@ export const CREATURES: Creature[] = [
   c('fish', 'ikan_lentera', 'Ikan Lentera', 'Langka', '#e0b23c', 'Deep Abyss', [0.5, 0.9], [2, 8]),
   c('big', 'tuna_biru', 'Tuna Sirip Biru', 'Langka', '#2f5f96', 'Tropical Ocean', [1.4, 2.4], [80, 250]),
   c('big', 'marlin', 'Marlin Raksasa', 'Epik', '#27457a', 'Tropical Ocean', [2.2, 3.6], [150, 450]),
-  c('monster', 'belut_abyss', 'Belut Abyss', 'Epik', '#2c3a2e', 'Deep Abyss', [3, 5], [90, 200]),
-  c('monster', 'leviathan_muda', 'Leviathan Muda', 'Legendaris', '#3b1f45', 'Ghost Ship', [4, 7], [500, 1200]),
+  { ...c('fish', 'ikan_kaki', 'Ikan Kaki Enam', 'Langka', '#6f95c8', 'Crystal Coral Reef', [0.5, 0.9], [2, 9]), model: 'ikan_kaki' },
+  { ...c('monster', 'belut_abyss', 'Belut Tengkorak', 'Epik', '#2c3a2e', 'Deep Abyss', [3, 5], [90, 200]), model: 'ular_tengkorak' },
+  { ...c('monster', 'leviathan_muda', 'Kraken Muda', 'Legendaris', '#3b1f45', 'Ghost Ship', [4, 7], [500, 1200]), model: 'kraken' },
+  { ...c('monster', 'siren_abyss', 'Siren Abyss', 'Legendaris', '#2f3d55', 'Deep Abyss', [2.2, 3.4], [80, 160]), model: 'siren_abyss' },
   m('ocean', 'Ocean', 'Langka', '#1d9fb0', 'Mermaid Sanctuary'),
   m('coral', 'Coral', 'Langka', '#e0705f', 'Crystal Coral Reef'),
   m('emerald', 'Emerald', 'Langka', '#1f9a5e', 'Tropical Ocean'),

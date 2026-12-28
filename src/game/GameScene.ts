@@ -180,7 +180,7 @@ export class GameScene {
   private onFishEvent(e: FishEvent, c: Creature | null): void {
     const view = this.fishView;
     this.audio.event(e, c?.rarity === 'Legendaris' || c?.rarity === 'Mitos', c?.category === 'monster');
-    if (e === 'cast') view.onCast();
+    if (e === 'cast' && c) view.onCast(c);
     else if (e === 'splash') { view.onSplash(false); this.ripple(1); this.haptic.play('tap'); }
     else if (e === 'nibble') { this.ripple(0.6); this.haptic.play('nibble'); }
     else if (e === 'bite') { view.onSplash(false); this.ripple(1); this.haptic.play('bite'); }
@@ -256,6 +256,11 @@ export class GameScene {
     this.ocean.update(this.time, x, z, heading, speed);
     this.sky.update(this.time, this.camera.position, this.gyro.x * 0.006);
     this.sun.target.position.copy(this.boat.position);
+    // close-up tangkapan: cahaya isian datang dari arah kamera
+    const close = this.fishView.closeLight;
+    if (close) this.fill.position.set(close.x, 0.5, close.z);
+    else this.fill.position.set(0.4, 0.5, 1);
+    this.fill.intensity = close ? 1.5 : 0.45;
     this.sun.position.copy(this.boat.position).addScaledVector(this.lightDir, 30);
     const creature = this.fishView.creature;
     if (creature && this.fishing.phase === 'fight' && this.fishView.shot(this.fishing) === 'under') {

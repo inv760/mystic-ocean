@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { Creature } from '../data/creatures';
 import { BED_Y, DECK_Y, disposeGroup } from './boatModel';
 import { contactShadow } from './contactShadow';
-import { CreatureModel, preloadCreatures } from './creatureModel';
+import { CreatureModel, preloadCreature } from './creatureModel';
+import { createFisherHand } from './fisherHand';
 import { createFisherman, HAND } from './fisherman';
 import { CAST_TIME, type FishingSystem } from './FishingSystem';
 import { SplashSystem } from './SplashSystem';
@@ -13,6 +14,9 @@ const STAND = new THREE.Vector3(0.9, DECK_Y + 0.22, -5.5); // nelayan di haluan
 const ASIDE = new THREE.Vector3(-2.1, DECK_Y - 0.15, -3.2); // menyingkir saat tangkapan besar
 const BED = new THREE.Vector3(0, BED_Y, -4.15); // tengah lantai papan
 const LIFT_MAX = 1.3; // meter; lebih panjang dari ini ditaruh di dek
+// close-up tangkapan gantung: titik kail di mulut dan arah kamera (koordinat kapal)
+const HOOK = new THREE.Vector3(STAND.x, DECK_Y + 2.7, STAND.z);
+const VIEW = new THREE.Vector3(0.3, 0, 1).normalize();
 // adegan hasil tangkapan (detik)
 const BREACH_END = 3.4; // lompatan slow motion
 const FLY_END = 4.6;    // melayang ke kapal
@@ -35,6 +39,12 @@ export class FishingView {
   private model: CreatureModel | null = null;
   private catchShadow = contactShadow(2.9, 1.1, 0.6); // di lantai papan, di bawah tangkapan
   private bend = -1;
+  private hand = createFisherHand();
+  private leader = new THREE.Group(); // senar pendek dan mata kail saat digantung
+  private strand: THREE.Mesh;
+  private hook: THREE.Mesh;
+  /** arah cahaya isian tambahan saat close-up (null = tidak perlu) */
+  closeLight: THREE.Vector3 | null = null;
 
   constructor(private boat: THREE.Group) {
     this.fisherman.position.copy(STAND);
@@ -42,9 +52,14 @@ export class FishingView {
     this.fisherman.add(contactShadow(1, 1, 0.65));
     this.catchShadow.position.set(BED.x, BED.y + 0.012, BED.z);
     this.catchShadow.visible = false;
+    const steel = new THREE.MeshStandardMaterial({ color: '#e8eef5', roughness: 0.25, metalness: 0.7 });
+    this.strand = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 6), steel);
+    this.hook = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.006, 8, 20, Math.PI * 1.6), steel);
+    this.leader.add(this.strand, this.hook);
+    this.leader.visible = false;
     boat.add(this.fisherman, this.rod, this.catchShadow);
+    this.group.add(this.hand, this.leader);
     this.setBend(0);
-    preloadCreatures();
 
     const geo = new THREE.BufferGeometry().setAttribute(
       'position', new THREE.BufferAttribute(new Float32Array(LINE_POINTS * 3), 3));
@@ -73,7 +88,8 @@ export class FishingView {
     this.tip.copy(curve.v2);
   }
 
-  onCast(): void {
+  onCast(creature: Creature): void {
+    preloadCreature(creature);
     this.clearCreature();
     this.boat.updateWorldMatrix(true, false);
     this.spot.copy(this.boat.localToWorld(new THREE.Vector3(2.2, 0, -16.5)));
@@ -107,14 +123,16 @@ export class FishingView {
   clearCreature(): void {
     this.fisherman.position.copy(STAND);
     this.fisherman.rotation.y = 0;
-    this.fisherman.userData.hold(false);
+    this.fisherman.visible = true;
+    this.hand.visible = this.leader.visible = false;
+    this.closeLight = null;
     this.model?.dispose();
     this.model = null;
   }
 
   /** Lama cut scene: duyung paling panjang. */
   cineLength(): number {
-    return this.model?.isMermaid ? 15 : this.lifted ? 8.5 : 9;
+    return this.model?.isMermaid ? 15 : this.lifted ? 10 : 9;
   }
 
   get creature(): CreatureModel | null {
@@ -128,6 +146,15 @@ export class FishingView {
 
   private get lifted(): boolean {
     return !!this.model && !this.model.isMermaid && this.model.length <= LIFT_MAX;
+  }
+
+  /** Panjang tampil saat digantung: ikan kecil sedikit diperbesar agar jelas. */
+  private shownLength(): number {
+    return Math.max(this.model!.length, 0.75);
+  }
+
+  private frameHeight(): number {
+    return this.shownLength() / 0.69;
   }
 
   private world(x: number, y: number, z: number): THREE.Vector3 {
@@ -155,11 +182,18 @@ export class FishingView {
     const done = f.t >= this.cineLength();
     const e = THREE.MathUtils.smoothstep(f.t, FLY_END, this.cineLength());
     if (this.lifted) {
-      return {
-        position: this.world(3.1 - e * 0.8, DECK_Y + 2 + e * 0.1, -7.9 + e * 0.6),
-        target: this.world(done ? 0.65 : 0.45, DECK_Y + 1.55, -6),
-        cut: 'reveal',
-      };
+      // close-up: seluruh badan terlihat, hanya tangan nelayan di bagian atas layar
+      const frame = this.frameHeight();
+      const dir = this.world(VIEW.x, 0, VIEW.z).sub(this.world(0, 0, 0));
+      const right = new THREE.Vector3(dir.z, 0, -dir.x);
+      const target = this.world(HOOK.x, HOOK.y, HOOK.z);
+      target.y -= frame * 0.2;
+      // setelah cut scene, geser agar tidak tertutup kartu di kanan
+      if (done) target.addScaledVector(right, frame * 0.3);
+      const distance = frame / (2 * Math.tan(THREE.MathUtils.degToRad(55 / 2))) * (1.04 - e * 0.08);
+      const position = target.clone().addScaledVector(dir, distance);
+      position.y += frame * 0.04;
+      return { position, target, cut: 'reveal' };
     }
     if (model.isMermaid) return this.lyingPose(f.t, done);
     return {
@@ -256,16 +290,22 @@ export class FishingView {
       ? new THREE.Euler(-0.25 + rise * 0.3, yaw + 0.5 + rise * 1.2, Math.sin(t * 1.3) * 0.18, 'YXZ')
       : new THREE.Euler(1.25 - rise * 0.6, yaw + 1.2 + rise * 0.7, Math.sin(t * 3) * 0.25, 'YXZ');
 
+    const k = THREE.MathUtils.smoothstep(t, BREACH_END, FLY_END);
     let end: THREE.Vector3;
     let endRot: THREE.Euler;
     if (this.lifted) {
-      const face = -0.99; // nelayan berbalik menghadap kamera
-      this.fisherman.position.copy(STAND);
-      this.fisherman.rotation.y = face;
-      this.fisherman.userData.hold(t > FLY_END - 0.5);
-      const bob = t > FLY_END ? Math.sin(time * 2.4) * 0.03 : 0;
-      end = this.world(STAND.x - Math.sin(face) * 0.62, STAND.y + 1.2 + model.halfHeight * len * 0.6 + bob, STAND.z - Math.cos(face) * 0.62);
-      endRot = new THREE.Euler(0, yaw + face + Math.PI / 2, 0, 'YXZ');
+      const shown = THREE.MathUtils.lerp(len, this.shownLength(), k);
+      g.scale.setScalar(shown);
+      const dir = this.world(VIEW.x, 0, VIEW.z).sub(this.world(0, 0, 0));
+      const side = Math.atan2(dir.x, dir.z) - Math.PI / 2; // sisi badan menghadap kamera
+      // kepala ke atas; badan berayun dan berputar di kail
+      endRot = new THREE.Euler(
+        Math.PI / 2 + Math.sin(time * 2.7) * 0.07,
+        side + Math.sin(time * 1.3) * 0.55,
+        Math.sin(time * 3.4) * 0.1, 'YXZ');
+      const hook = this.world(HOOK.x, HOOK.y, HOOK.z);
+      end = hook.clone().sub(model.mouth.clone().multiplyScalar(shown).applyEuler(endRot));
+      this.showHand(t >= FLY_END, hook, dir);
     } else {
       this.fisherman.position.copy(ASIDE);
       this.fisherman.rotation.y = -Math.PI * 0.72;
@@ -281,22 +321,38 @@ export class FishingView {
       }
     }
 
-    const k = THREE.MathUtils.smoothstep(t, BREACH_END, FLY_END);
     g.position.lerpVectors(leap, end, k);
     g.position.y += Math.sin(k * Math.PI) * 2.2;
     g.quaternion.setFromEuler(leapRot).slerp(new THREE.Quaternion().setFromEuler(endRot), k);
-    const pose = k < 0.75 ? 'air' : this.lifted ? 'held' : model.isMermaid ? 'lie' : 'deck';
+    const pose = k < 0.75 ? 'air' : this.lifted ? 'hang' : model.isMermaid ? 'lie' : 'deck';
     // selama slow motion gerak tulang juga diperlambat
     const clock = t < BREACH_END ? t * 0.6 : time;
     model.update(clock, pose === 'air' ? 1 : 0.6, pose);
 
     const at = new THREE.Vector3(this.spot.x, sea, this.spot.z);
     if (t < 2.2) this.splash.emit(at, Math.round((t < 1 ? 26 : 9) * Math.min(1, 0.3 + len * 0.3)), 0.8 + len * 0.7, (t < 1 ? 4 : 2.2) + len * 1.4);
-    if (t < FLY_END + 1.5) {
+    if (t < FLY_END + (this.lifted ? 0 : 1.5)) {
       // air menetes dan memercik dari badan
       const drip = g.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * len * 0.5, (Math.random() - 0.7) * len * 0.5, (Math.random() - 0.5) * len * 0.5));
       this.splash.emit(drip, 5, 0.7, 0.8);
     }
+  }
+
+  private showHand(on: boolean, hook: THREE.Vector3, dir: THREE.Vector3): void {
+    this.hand.visible = this.leader.visible = on;
+    this.fisherman.visible = !on;
+    this.closeLight = on ? dir : null;
+    if (!on) return;
+    const frame = this.frameHeight();
+    const gap = frame * 0.11;
+    this.hand.position.set(hook.x, hook.y + gap, hook.z);
+    // lengan masuk dari atas, agak miring ke kanan layar
+    this.hand.rotation.set(0.1, Math.atan2(dir.x, dir.z), -0.4, 'YXZ');
+    this.hand.scale.setScalar(Math.max(1.05, frame * 0.7));
+    this.strand.position.set(hook.x, hook.y + gap / 2, hook.z);
+    this.strand.scale.set(1, gap, 1);
+    this.hook.position.copy(hook);
+    this.hook.rotation.set(0, Math.atan2(dir.x, dir.z), Math.PI * 0.7, 'YXZ');
   }
 
   dispose(): void {

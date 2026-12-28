@@ -15,9 +15,9 @@ function load(name: string): Promise<GLTF> {
   return p;
 }
 
-/** Unduh model lebih awal agar langsung tampil saat tertangkap. */
-export function preloadCreatures(): void {
-  for (const n of ['mermaid_biru', 'mermaid_ungu', 'koi_naga', 'ikan_terbang']) load(n).catch(() => undefined);
+/** Unduh model sejak kail dilempar agar sudah tampil saat ikan melawan. */
+export function preloadCreature(creature: Creature): void {
+  load(creature.model!).catch(() => undefined);
 }
 
 export class CreatureModel {
@@ -28,11 +28,13 @@ export class CreatureModel {
   halfHeight: number;
   /** tinggi pinggul duyung terhadap pusat model, sebagai pecahan panjang */
   hipY = 0;
+  /** posisi mulut (tempat kail), dalam satuan panjang model */
+  readonly mouth = new THREE.Vector3(0, 0, -0.5);
   private animate: (time: number, strength: number, pose: Pose) => void = () => undefined;
   private disposed = false;
 
   constructor(creature: Creature, readonly length: number) {
-    this.isMermaid = creature.category === 'mermaid';
+    this.isMermaid = creature.category === 'mermaid' || creature.model === 'siren_abyss'; // berbadan tegak
     this.halfHeight = this.isMermaid ? 0.1 : 0.14;
     this.group.scale.setScalar(length);
     load(creature.model!)
@@ -48,15 +50,35 @@ export class CreatureModel {
             o.receiveShadow = true;
           }
         });
-        this.animate = rigAnimator(scene, this.isMermaid);
+        this.animate = rigAnimator(scene, this.isMermaid, creature.model === 'mermaid_ratu' ? 0.35 : 1);
         this.animate(0, 0, 'swim'); // kembalikan tulang ke posisi diam sebelum diukur
         scene.removeFromParent();
         scene.updateMatrixWorld(true);
         if (this.isMermaid) this.hipY = scene.getObjectByName('tail1')?.getWorldPosition(new THREE.Vector3()).y ?? 0;
-        else this.halfHeight = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()).y / 2 || 0.14;
+        else {
+          this.halfHeight = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()).y / 2 || 0.14;
+          this.findMouth(scene);
+        }
         this.group.add(scene);
       })
       .catch((e) => console.error('Gagal memuat model', creature.model, e));
+  }
+
+  /** Ujung paling depan kepala = mulut. */
+  private findMouth(scene: THREE.Object3D): void {
+    scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const pos = o.geometry.attributes.position;
+      let front = Infinity;
+      for (let i = 0; i < pos.count; i++) front = Math.min(front, pos.getZ(i));
+      const sum = new THREE.Vector3();
+      let n = 0;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getZ(i) < front + 0.025) { sum.add(new THREE.Vector3().fromBufferAttribute(pos, i)); n++; }
+      }
+      this.mouth.copy(sum.divideScalar(n));
+      this.mouth.z += 0.02; // kail sedikit di dalam mulut
+    });
   }
 
   update(time: number, strength: number, pose: Pose): void {
