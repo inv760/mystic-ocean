@@ -47,15 +47,21 @@ float hullHalfWidth(float z) {
   return mix(w[i], w[i + 1], fract(u)) * 1.2727;
 }
 
+// gambar langit siang diubah menjadi malam: biru tinta, awan kelabu, cakrawala kehijauan pucat
+vec3 night(vec3 day) {
+  float l = dot(day, vec3(0.3, 0.6, 0.1));
+  return mix(vec3(0.0015, 0.0045, 0.011), vec3(0.05, 0.075, 0.095), pow(l, 2.6));
+}
+
 vec3 sky(vec3 r) {
   float y = max(r.y, 0.0);
   float az = atan(r.x, -r.z);
   float v = asin(clamp(y, 0.0, 1.0)) / 0.40;
   // pantulan gambar langit yang sama: awan dan pulau ikut terlihat di air
   vec3 col = texture2D(uSky, vec2(fract(uSunU + (az - uSunAz) / 6.2831853), clamp(v, 0.01, 0.99))).rgb;
-  col = mix(col, uZenith * 0.85, smoothstep(0.75, 1.7, v));
+  col = mix(night(col), uZenith, smoothstep(0.6, 1.5, v));
   float s = max(dot(r, uSunDir), 0.0);
-  return col + vec3(1.0, 0.92, 0.75) * (pow(s, 40.0) * 0.3);
+  return col + vec3(0.35, 0.5, 0.48) * (pow(s, 40.0) * 0.22);
 }
 
 // lebar lambung di suatu titik dunia; >0 bila titik berada di bawah jejak kapal
@@ -116,7 +122,7 @@ void main() {
   float patchy = noise(vWorld.xz * 0.017 + uTime * 0.008) * 0.65 + noise(vWorld.xz * 0.055 - uTime * 0.014) * 0.35;
   body *= 0.68 + patchy * 0.6;
   // hamburan cahaya di punggung gelombang yang menghadap matahari
-  body += vec3(0.0, 0.16, 0.14) * pow(max(dot(v.xz, -normalize(uSunDir.xz)), 0.0), 3.0) * smoothstep(0.1, 0.9, vCrest);
+  body += vec3(0.0, 0.012, 0.013) * pow(max(dot(v.xz, -normalize(uSunDir.xz)), 0.0), 3.0) * smoothstep(0.1, 0.9, vCrest);
   // bayangan awan
   float cloud = smoothstep(0.52, 0.8, noise(vWorld.xz * 0.011 + vec2(uTime * 0.018, 3.0)));
   body *= 1.0 - cloud * 0.28;
@@ -127,7 +133,7 @@ void main() {
   vec3 col = mix(body, reflected, fresnel);
 
   vec3 hv = normalize(uSunDir + v);
-  col += vec3(1.0, 0.95, 0.82) * (pow(max(dot(n, hv), 0.0), 320.0) * 6.0 + pow(max(dot(n, hv), 0.0), 60.0) * 0.22) * (1.0 - shade * 1.6) * (1.0 - cloud * 0.5);
+  col += vec3(0.55, 0.72, 0.75) * (pow(max(dot(n, hv), 0.0), 320.0) * 1.8 + pow(max(dot(n, hv), 0.0), 60.0) * 0.06) * (1.0 - shade * 1.6) * (1.0 - cloud * 0.5);
 
   // Buih di puncak gelombang, tepi lambung, dan jejak buritan
   float fn = noise(vWorld.xz * 3.5 + uTime * 0.4) * noise(vWorld.xz * 9.0 - uTime * 0.7);
@@ -138,7 +144,7 @@ void main() {
     ? (1.0 - smoothstep(0.8, 2.4 + behind * 0.25, abs(local.x))) * exp(-behind * 0.18)
     : 0.0;
   float foam = clamp((crest + edge * 0.5 + wake * clamp(abs(uBoat.w) / 3.0, 0.0, 1.0)) * smoothstep(0.12, 0.5, fn) * 2.0, 0.0, 1.0);
-  col = mix(col, vec3(0.92, 0.96, 1.0), foam);
+  col = mix(col, vec3(0.11, 0.17, 0.2), foam);
 
   // Transparan saat dilihat tegak lurus
   float alpha = max(mix(0.96, 1.0, pow(1.0 - ndv, 2.0)), foam);

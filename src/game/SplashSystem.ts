@@ -12,7 +12,7 @@ class Pool {
   constructor(map: THREE.Texture, size: number, opacity: number, private gravity: number) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    this.points = new THREE.Points(geo, new THREE.PointsMaterial({ size, map, opacity, transparent: true, depthWrite: false }));
+    this.points = new THREE.Points(geo, new THREE.PointsMaterial({ size, map, opacity: opacity * 0.6, color: '#7f9db0', transparent: true, depthWrite: false }));
     this.points.frustumCulled = false;
     this.points.renderOrder = 2;
   }

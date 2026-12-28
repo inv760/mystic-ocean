@@ -45,7 +45,8 @@ export class AudioSystem {
     this.bed(650, 'bandpass', 0.045, 0.07, 0.04); // angin
     this.chords();
     this.timers.push(window.setInterval(() => this.chords(), 6000));
-    this.timers.push(window.setInterval(() => Math.random() < 0.35 && this.gull(), 4000));
+    this.timers.push(window.setInterval(() => Math.random() < 0.3 && this.moan(), 5000));
+    this.timers.push(window.setInterval(() => Math.random() < 0.35 && this.creak(), 3700));
     document.addEventListener('visibilitychange', this.visibility);
   }
 
@@ -119,16 +120,24 @@ export class AudioSystem {
   }
 
   private chords(): void {
-    const roots = [[220, 261.6, 329.6], [174.6, 220, 261.6], [130.8, 196, 329.6], [196, 246.9, 293.7]];
+    const roots = [[110, 130.8, 155.6], [103.8, 130.8, 155.6], [98, 116.5, 146.8], [110, 116.5, 164.8]]; // minor dan sumbang
     const chord = roots[this.bar++ % roots.length];
     for (const f of chord) this.tone(f, 6.8, 0.05, { type: 'triangle', attack: 2.2, to: this.music });
     this.tone(chord[0] / 2, 6.5, 0.08, { attack: 1.5, to: this.music });
-    [0, 1, 2, 1].forEach((n, i) => this.tone(chord[n] * 2, 1.6, 0.035, { delay: 1 + i * 1.25, to: this.echo }));
+    [2, 0].forEach((n, i) => this.tone(chord[n] * 4, 2.2, 0.018, { delay: 1.5 + i * 2.3, attack: 0.4, to: this.echo }));
   }
 
-  private gull(): void {
-    const base = 1300 + Math.random() * 500;
-    for (let i = 0; i < 3; i++) this.tone(base, 0.22, 0.03, { type: 'sawtooth', slide: base * 0.6, delay: i * 0.3, attack: 0.05 });
+  /** Lenguhan panjang dari kedalaman. */
+  private moan(): void {
+    const base = 150 + Math.random() * 90;
+    this.tone(base, 3.6, 0.09, { slide: base * 0.55, attack: 1.3, to: this.echo });
+    this.tone(base * 1.02, 3.6, 0.05, { slide: base * 0.5, attack: 1.6, to: this.echo });
+  }
+
+  /** Derit kayu dan besi kapal. */
+  private creak(): void {
+    const base = 70 + Math.random() * 50;
+    for (let i = 0; i < 5; i++) this.tone(base + Math.random() * 25, 0.09, 0.035, { type: 'sawtooth', slide: base * 1.4, delay: i * 0.085 });
   }
 
   splash(size: number): void {

@@ -70,9 +70,9 @@ void main() {
   vec3 c = gl_FragColor.rgb;
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.12);
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
-  c += mix(vec3(-0.008, 0.002, 0.018), vec3(0.016, 0.006, -0.012), smoothstep(0.15, 0.85, lum));
-  c = mix(vec3(lum), c, 1.08);
-  c *= 1.0 - smoothstep(0.42, 0.85, length(vUv - 0.5)) * 0.18;
+  c += mix(vec3(-0.006, 0.006, 0.012), vec3(0.02, 0.006, -0.012), smoothstep(0.15, 0.85, lum));
+  c = mix(vec3(lum), c, 0.96);
+  c *= 1.0 - smoothstep(0.42, 0.85, length(vUv - 0.5)) * 0.42;
   c += (fract(sin(dot(gl_FragCoord.xy, vec2(39.346, 11.135))) * 43758.5453) - 0.5) / 255.0; // dithering
   gl_FragColor.rgb = c;
 }`;
@@ -132,7 +132,7 @@ export class PostFX {
     renderer.setRenderTarget(this.main);
     renderer.render(scene, camera);
     if (dof > 0) this.blurInto(renderer, this.main, 0, 1, 0);
-    this.blurInto(renderer, this.main, 2, 3, 1.05);
+    this.blurInto(renderer, this.main, 2, 3, 0.75);
     this.blurInto(renderer, this.targets[3], 4, 5, 0);
     const u = this.composite.uniforms;
     (u.uClip.value as THREE.Vector2).set(camera.near, camera.far);

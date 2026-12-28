@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import vert from '../shaders/sky.vert?raw';
 import frag from '../shaders/sky.frag?raw';
 
-export const HORIZON = '#bddcf7';
-export const ZENITH = '#2b86de';
+export const HORIZON = '#1b2a35';
+export const ZENITH = '#050b16';
 export const SUN_U = 447 / 4668; // posisi matahari pada panorama
 
 export class SkySystem {
@@ -93,13 +93,13 @@ function birdTexture(lift: number): THREE.CanvasTexture {
     ctx.save();
     ctx.translate(64, 34);
     ctx.scale(side, 1);
-    ctx.fillStyle = '#f4f8fc';
+    ctx.fillStyle = '#0b0f16';
     ctx.beginPath();
     ctx.moveTo(0, -4);
     ctx.quadraticCurveTo(26, -8 - lift * 24, 60, -lift * 26);
     ctx.quadraticCurveTo(28, 2 - lift * 14, 0, 5);
     ctx.fill();
-    ctx.fillStyle = '#35414f';
+    ctx.fillStyle = '#05070b';
     ctx.beginPath();
     ctx.moveTo(60, -lift * 26);
     ctx.lineTo(45, -lift * 23 - 4);
@@ -107,7 +107,7 @@ function birdTexture(lift: number): THREE.CanvasTexture {
     ctx.fill();
     ctx.restore();
   }
-  ctx.fillStyle = '#eef3f8';
+  ctx.fillStyle = '#0b0f16';
   ctx.beginPath();
   ctx.ellipse(64, 35, 5, 9, 0, 0, Math.PI * 2);
   ctx.fill();

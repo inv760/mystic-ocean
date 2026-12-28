@@ -4,6 +4,9 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Creature } from '../data/creatures';
 import { rigAnimator, type Pose } from './rigAnimator';
 
+// mulut yang tidak bisa ditebak dari ujung depan (ada sungut panjang)
+const MOUTH: Record<string, [number, number, number]> = { udang_naga: [0, 0.09, -0.36] };
+
 const cache = new Map<string, Promise<GLTF>>();
 function load(name: string): Promise<GLTF> {
   let p = cache.get(name);
@@ -57,7 +60,9 @@ export class CreatureModel {
         if (this.isMermaid) this.hipY = scene.getObjectByName('tail1')?.getWorldPosition(new THREE.Vector3()).y ?? 0;
         else {
           this.halfHeight = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()).y / 2 || 0.14;
-          this.findMouth(scene);
+          const fixed = MOUTH[creature.model!];
+          if (fixed) this.mouth.set(...fixed);
+          else this.findMouth(scene);
         }
         this.group.add(scene);
       })

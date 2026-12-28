@@ -22,6 +22,12 @@ float fbm(vec2 p) {
   return v;
 }
 
+// gambar langit siang diubah menjadi malam: biru tinta, awan kelabu, cakrawala kehijauan pucat
+vec3 night(vec3 day) {
+  float l = dot(day, vec3(0.3, 0.6, 0.1));
+  return mix(vec3(0.0015, 0.0045, 0.011), vec3(0.05, 0.075, 0.095), pow(l, 2.6));
+}
+
 void main() {
   vec3 r = normalize(vDir);
   float az = atan(r.x, -r.z);
@@ -34,19 +40,36 @@ void main() {
                    noise(vec2(u * 90.0 - uTime * 0.08, v * 9.0 + 7.0))) - 0.5;
   vec3 col = texture2D(uSky, vec2(fract(u) + warp.x * 0.0022 * air, clamp(v + warp.y * 0.012 * air, 0.004, 0.996))).rgb;
 
-  // lapisan awan tipis yang melintas
-  float wisp = smoothstep(0.52, 0.82, fbm(vec2(az * 5.0 + uTime * 0.025, r.y * 26.0)));
-  col = mix(col, vec3(1.0), wisp * 0.22 * air * (1.0 - smoothstep(0.7, 1.2, v)));
+  col = night(col);
+  // awan tipis gelap yang melintas
+  float wisp = smoothstep(0.45, 0.82, fbm(vec2(az * 4.0 + uTime * 0.02, r.y * 22.0)));
+  float high = smoothstep(0.7, 1.5, v);
+  col = mix(col, vec3(0.0025, 0.006, 0.014), high);
 
-  col = mix(col, uZenith, smoothstep(0.82, 1.6, v));
-  col = mix(uHorizon, col, smoothstep(-0.015, 0.012, v));
+  // bintang berkelip, tertutup awan
+  vec2 cell = vec2(az * 140.0, r.y * 140.0);
+  vec2 id = floor(cell);
+  float seed = hash(id);
+  float star = step(0.975, seed) * smoothstep(0.32, 0.0, length(fract(cell) - 0.5 - (vec2(hash(id + 3.1), hash(id + 7.7)) - 0.5) * 0.4));
+  col += vec3(0.6, 0.7, 0.9) * star * (0.45 + 0.55 * sin(uTime * (1.0 + seed * 40.0) + seed * 90.0)) * smoothstep(0.03, 0.2, r.y) * (1.0 - wisp) * (1.0 - uEnv);
 
-  col = mix(col, vec3(0.035, 0.12, 0.19), uEnv * smoothstep(0.02, -0.25, r.y)); // pantulan dari bawah: laut
+  col = mix(uHorizon, col, smoothstep(-0.015, 0.03, v));
+  col = mix(col, vec3(0.004, 0.012, 0.022), uEnv * smoothstep(0.02, -0.25, r.y)); // pantulan dari bawah: laut
+
+  // bulan pucat dengan lingkaran kabut
+  vec3 side = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0)));
+  vec2 m = vec2(dot(r, side), dot(r, cross(side, uSunDir))) / 0.042;
   float s = max(dot(r, uSunDir), 0.0);
-  float pulse = 0.88 + 0.12 * sin(uTime * 0.9);
-  float a = atan(r.y - uSunDir.y, az - uSunAz);
-  float rays = noise(vec2(a * 7.0, uTime * 0.25)) * pow(s, 60.0);
-  col += vec3(1.0, 0.93, 0.76) * (pow(s, 250.0) * 0.28 * pulse + rays * 0.16);
+  float disc = (1.0 - smoothstep(0.92, 1.0, length(m))) * step(0.5, s);
+  float crater = fbm(m * 2.6 + 11.0);
+  vec3 moon = vec3(0.82, 0.88, 0.78) * (0.55 + 0.6 * crater) * (1.0 - 0.25 * dot(m, m));
+  col = mix(col, moon, disc);
+  col += vec3(0.16, 0.24, 0.22) * (pow(s, 900.0) * 0.8 + pow(s, 60.0) * 0.22) * (1.0 - disc);
+  // awan lewat di depan bulan
+  col = mix(col, vec3(0.012, 0.022, 0.034), wisp * 0.72 * smoothstep(0.02, 0.18, r.y));
+  // kabut tebal merayap di cakrawala
+  float fog = fbm(vec2(az * 7.0 - uTime * 0.015, r.y * 30.0));
+  col = mix(col, uHorizon * 1.35, smoothstep(0.11, 0.0, r.y) * smoothstep(-0.02, 0.01, r.y) * smoothstep(0.3, 0.75, fog));
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }

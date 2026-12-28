@@ -40,6 +40,9 @@ function deckBed(): THREE.Group {
 export function createBoat(): THREE.Group {
   const boat = new THREE.Group();
   boat.add(deckBed());
+  const lamps = [lantern(-2.05, -2.9, DECK_Y - 0.15, 8), lantern(1.95, -2.7, DECK_Y - 0.15, 7)];
+  boat.add(...lamps);
+  boat.userData.lamps = lamps;
   // tambalan lantai: model kapal berlubang kecil di depan lantai papan
   const patch = new THREE.Mesh(
     new THREE.PlaneGeometry(1.5, 0.6).rotateX(-Math.PI / 2),
@@ -77,4 +80,25 @@ export function disposeGroup(group: THREE.Group): void {
     mat.map?.dispose();
     mat.dispose();
   });
+}
+
+/** Lentera kapal: tiang besi, kaca menyala, dan cahaya hangat di sekitarnya. */
+export function lantern(x: number, z: number, base: number, intensity: number): THREE.Group {
+  const group = new THREE.Group();
+  const iron = new THREE.MeshStandardMaterial({ color: '#16191e', roughness: 0.55, metalness: 0.7 });
+  const glass = new THREE.MeshStandardMaterial({ color: '#3a1c06', emissive: '#ffa53a', emissiveIntensity: 3.2 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 1.15, 8), iron);
+  pole.position.y = 0.575;
+  const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.24, 10), glass);
+  bulb.position.y = 1.28;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.14, 10), iron);
+  cap.position.y = 1.47;
+  const light = new THREE.PointLight('#ffb470', intensity, 15, 1.8);
+  light.position.y = 1.3;
+  light.layers.enable(1); // ikut menerangi pantulan di air
+  group.add(pole, bulb, cap, light);
+  group.position.set(x, base, z);
+  group.userData.light = light;
+  group.userData.intensity = intensity;
+  return group;
 }

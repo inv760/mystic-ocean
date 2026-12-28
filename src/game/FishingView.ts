@@ -68,7 +68,7 @@ export class FishingView {
 
     const half = (color: string, start: number) => new THREE.Mesh(
       new THREE.SphereGeometry(0.14, 24, 12, 0, Math.PI * 2, start, Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.3 }));
+      new THREE.MeshStandardMaterial({ color, roughness: 0.3, emissive: color, emissiveIntensity: 0.55 })); // menyala di gelap
     this.bobber.add(half('#e5392f', 0), half('#f4f4f4', Math.PI / 2));
     this.group.add(this.line, this.bobber, this.splash.points);
   }

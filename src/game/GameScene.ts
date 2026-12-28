@@ -30,9 +30,9 @@ export class GameScene {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 2000);
   private sunDir = new THREE.Vector3(-0.47, 0.22, -0.855).normalize();
-  private sun = new THREE.DirectionalLight('#ffe9c6', 3.4);
-  private fill = new THREE.DirectionalLight('#bfd8ff', 0.45); // cahaya isian dari buritan
-  private ambient = new THREE.HemisphereLight('#d6e8ff', '#77736c', 1.15);
+  private sun = new THREE.DirectionalLight('#a9c4ee', 1.5);
+  private fill = new THREE.DirectionalLight('#5a76b0', 0.3); // cahaya isian dari buritan
+  private ambient = new THREE.HemisphereLight('#4d6c9e', '#1a1f28', 1.15);
   // arah lampu sedikit lebih tinggi dari matahari di gambar agar bayangan dek tidak terlalu panjang
   private lightDir = new THREE.Vector3(-0.47, 0.55, -0.7).normalize();
   private post: PostFX | null = null;
@@ -73,7 +73,7 @@ export class GameScene {
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.3;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.sky = new SkySystem(this.sunDir);
@@ -81,7 +81,7 @@ export class GameScene {
     this.sky.onReady = () => {
       this.envMap = this.sky.environment(this.renderer);
       this.scene.environment = this.envMap.texture;
-      this.scene.environmentIntensity = 1.05;
+      this.scene.environmentIntensity = 1.6;
       this.under.setEnvironment(this.envMap.texture);
     };
     this.boat = new BoatController(save.boat.x, save.boat.z, save.boat.heading);
@@ -260,7 +260,15 @@ export class GameScene {
     const close = this.fishView.closeLight;
     if (close) this.fill.position.set(close.x, 0.5, close.z);
     else this.fill.position.set(0.4, 0.5, 1);
-    this.fill.intensity = close ? 1.5 : 0.45;
+    this.fill.color.set(close ? '#cfe0ff' : '#5a76b0');
+    this.fill.intensity = close ? 2 : 0.3;
+    // api lentera berkedip tak menentu, sesekali hampir padam
+    (this.boat.group.userData.lamps as THREE.Group[]).forEach((lamp, i) => {
+      const t = this.time * 9 + i * 37;
+      const dip = Math.sin(this.time * 0.83 + i * 2.1) > 0.985 ? 0.35 : 1;
+      const flicker = 0.9 + Math.sin(t) * 0.05 + Math.sin(t * 2.7) * 0.05;
+      (lamp.userData.light as THREE.PointLight).intensity = (lamp.userData.intensity as number) * flicker * dip;
+    });
     this.sun.position.copy(this.boat.position).addScaledVector(this.lightDir, 30);
     const creature = this.fishView.creature;
     if (creature && this.fishing.phase === 'fight' && this.fishView.shot(this.fishing) === 'under') {

@@ -10,6 +10,7 @@ const BACK_FRAG = `uniform sampler2D uMap;
 uniform float uTime;
 uniform float uAspect;
 uniform vec2 uTilt;
+uniform vec2 uPan;       // geseran kamera yang mengikuti tangkapan
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -20,7 +21,8 @@ float noise(vec2 p) {
 void main() {
   const float IMAGE = 2.235; // lebar / tinggi gambar
   vec2 cover = uAspect > IMAGE ? vec2(1.0, IMAGE / uAspect) : vec2(uAspect / IMAGE, 1.0);
-  vec2 uv = (vUv - 0.5) * cover / 1.1 + 0.5;
+  vec2 uv = (vUv - 0.5) * cover / 1.18 + 0.5;
+  uv += uPan; // latar berulang cermin, jadi kamera bisa terus bergeser
   // paralaks: karang depan (tepi & bawah) bergeser lebih banyak daripada kejauhan
   float depth = 0.5 + 0.9 * max(smoothstep(0.18, 0.5, abs(vUv.x - 0.5)), smoothstep(0.5, 0.0, vUv.y) * 0.6);
   uv += uTilt * vec2(0.022, 0.018) * depth;
@@ -37,6 +39,28 @@ void main() {
   // kilau permukaan
   float top = smoothstep(0.82, 1.0, uv.y);
   col += vec3(0.6, 0.85, 1.0) * pow(noise(uv * vec2(34.0, 70.0) + uTime * 0.9), 5.0) * top * 0.6;
+  // malam di kedalaman: nyaris hitam kehijauan, hanya sisa cahaya bulan dari atas
+  float l = dot(col, vec3(0.3, 0.6, 0.1));
+  col = vec3(0.006, 0.024, 0.032) + vec3(0.06, 0.2, 0.21) * pow(l, 1.7) * (0.45 + 0.75 * smoothstep(0.0, 1.0, vUv.y));
+  // bayangan sesuatu yang sangat besar melintas jauh di belakang
+  float t = mod(uTime * 0.035, 2.4) - 0.7;
+  vec2 q = (vUv - vec2(t, 0.56 + sin(uTime * 0.13) * 0.06)) * vec2(uAspect, 1.0);
+  q.y += sin(q.x * 5.0 - uTime * 0.8) * 0.035 * smoothstep(0.1, -0.5, q.x);
+  float body = length(q * vec2(1.0, 3.4 + max(-q.x, 0.0) * 6.0));
+  col *= 1.0 - (1.0 - smoothstep(0.22, 0.5, body)) * 0.6;
+  // sepasang mata bercahaya yang muncul, berkedip, lalu hilang
+  for (int i = 0; i < 3; i++) {
+    float period = 7.0 + float(i) * 3.3;
+    float turn = floor(uTime / period) + float(i) * 17.0;
+    float life = fract(uTime / period);
+    vec2 at = vec2(0.08 + 0.84 * hash(vec2(turn, 1.3)), 0.22 + 0.55 * hash(vec2(turn, 8.9)));
+    vec2 e = (vUv - at - uTilt * 0.01) * vec2(uAspect, 1.0);
+    float gap = 0.016 + 0.014 * hash(vec2(turn, 4.2));
+    float open = smoothstep(0.15, 0.3, life) * smoothstep(0.85, 0.7, life) * step(0.015, abs(life - 0.55));
+    vec2 lid = vec2(1.0, 1.9);
+    float eye = max(exp(-length((e - vec2(gap, 0.0)) * lid) * 420.0), exp(-length((e + vec2(gap, 0.0)) * lid) * 420.0));
+    col += mix(vec3(0.5, 0.9, 0.35), vec3(0.9, 0.25, 0.12), step(0.7, hash(vec2(turn, 6.1)))) * eye * open * 1.6;
+  }
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -53,11 +77,11 @@ void main() {
   float a = atan(d.x, -d.y);
   float beam = noise(a * 14.0 + uTime * 0.35) * noise(a * 31.0 - uTime * 0.5);
   float fade = exp(-length(d) * 1.35) * smoothstep(1.25, 0.2, abs(a));
-  vec3 col = vec3(0.55, 0.88, 1.0) * beam * fade * 1.15;
-  col += vec3(0.8, 0.95, 1.0) * exp(-length(d - vec2(0.0, -0.2)) * 5.0) * 0.18;
+  vec3 col = vec3(0.16, 0.4, 0.42) * beam * fade * 0.55;
+  col += vec3(0.4, 0.6, 0.55) * exp(-length(d - vec2(0.0, -0.2)) * 5.0) * 0.08;
   // vinyet sinematik tipis
   vec2 q = vUv - 0.5;
-  float shade = smoothstep(0.35, 0.75, length(q)) * 0.35;
+  float shade = smoothstep(0.2, 0.75, length(q)) * 0.75;
   gl_FragColor = vec4(col * (1.0 - shade), shade);
 }`;
 
@@ -74,7 +98,7 @@ const BUBBLE_FRAG = `void main() {
   if (r > 1.0) discard;
   float rim = smoothstep(0.55, 0.95, r) * smoothstep(1.0, 0.92, r);
   float glint = smoothstep(0.3, 0.0, length(p - vec2(-0.35, -0.35)));
-  gl_FragColor = vec4(vec3(0.85, 0.97, 1.0), rim * 0.85 + glint * 0.9 + 0.06);
+  gl_FragColor = vec4(vec3(0.35, 0.62, 0.66), (rim * 0.85 + glint * 0.9 + 0.06) * 0.55);
 }`;
 
 // kabur gerak: piksel diambil berulang ke arah gerak, makin jauh makin samar (jejak di belakang)
@@ -99,13 +123,15 @@ void main() {
   vec2 p = vUv * vec2(22.0, 12.0);
   float w = sin(p.x + uTime * 1.7 + sin(p.y * 1.3 + uTime)) + sin(p.y * 1.6 - uTime * 2.1 + sin(p.x * 0.9 - uTime * 1.2));
   float caustic = pow(1.0 - abs(w) * 0.5, 6.0);
-  gl_FragColor.rgb *= 1.0 + vec3(0.35, 0.75, 0.85) * caustic * (0.25 + vUv.y * 0.75);
+  gl_FragColor.rgb *= 1.0 + vec3(0.1, 0.35, 0.35) * caustic * (0.25 + vUv.y * 0.75);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   gl_FragColor = vec4(gl_FragColor.rgb * c.a, c.a);
 }`;
 
 const BUBBLES = 220;
+/** Pindahkan titik yang tertinggal ke sisi seberang kamera. */
+const wrap = (v: number, center: number, size: number) => v - Math.round((v - center) / size) * size;
 
 export class UnderwaterScene {
   readonly scene = new THREE.Scene();
@@ -113,6 +139,7 @@ export class UnderwaterScene {
   private uniforms = {
     uMap: { value: null as THREE.Texture | null }, uTime: { value: 0 },
     uAspect: { value: 16 / 9 }, uTilt: { value: new THREE.Vector2() }, uScale: { value: 500 },
+    uPan: { value: new THREE.Vector2() },
   };
   private bubbles: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private line: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
@@ -132,10 +159,12 @@ export class UnderwaterScene {
   private face = new THREE.Vector3(1, 0, 0);
   private dash = 0;
   private side = 1;
+  private follow = new THREE.Vector2(); // posisi kamera
 
   constructor() {
     const map = new THREE.TextureLoader().load('./img/underwater.webp');
     map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = THREE.MirroredRepeatWrapping;
     this.uniforms.uMap.value = map;
 
     const quad = (frag: string, order: number, additive: boolean) => {
@@ -170,33 +199,33 @@ export class UnderwaterScene {
     for (let i = 0; i < 700; i++) dust.set([(Math.random() - 0.5) * 18, (Math.random() - 0.5) * 10, (Math.random() - 0.75) * 10], i * 3);
     this.snow = new THREE.Points(
       new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(dust, 3)),
-      new THREE.PointsMaterial({ color: '#d6f4ff', size: 0.022, transparent: true, opacity: 0.5, depthWrite: false }));
+      new THREE.PointsMaterial({ color: '#6fd8b8', size: 0.026, transparent: true, opacity: 0.6, depthWrite: false }));
     this.snow.frustumCulled = false;
 
     this.line = new THREE.Line(
       new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(16 * 3), 3)),
-      new THREE.LineBasicMaterial({ color: '#e8f8ff', transparent: true, opacity: 0.75 }));
+      new THREE.LineBasicMaterial({ color: '#8fb8c0', transparent: true, opacity: 0.6 }));
     this.line.frustumCulled = false;
 
-    const front = new THREE.DirectionalLight('#fff1e0', 1.5); // cahaya depan agar tangkapan menonjol
+    const front = new THREE.DirectionalLight('#d4e8f4', 1.6); // cahaya depan agar tangkapan menonjol
     front.position.set(1, 1.5, 6);
     this.scene.add(front);
-    const sun = new THREE.DirectionalLight('#dff6ff', 2.6);
+    const sun = new THREE.DirectionalLight('#9accda', 1.9);
     sun.position.set(-2, 6, 3);
-    const rim = new THREE.DirectionalLight('#48c8ff', 1.4);
+    const rim = new THREE.DirectionalLight('#38e0b0', 2.2);
     rim.position.set(4, 1, -3);
     this.back.add(this.bubbles, this.line, this.snow);
-    this.scene.add(sun, rim, new THREE.HemisphereLight('#aee6ff', '#1c5566', 2.2));
+    this.scene.add(sun, rim, new THREE.HemisphereLight('#5a9aaa', '#0a2028', 1.6));
     this.blur.uniforms.uLayer.value = this.layer.texture;
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blur);
     screen.frustumCulled = false;
     this.fx.add(screen);
-    this.scene.fog = new THREE.Fog('#1178b8', 3.5, 24);
+    this.scene.fog = new THREE.Fog('#03141b', 3.5, 19);
   }
 
   setEnvironment(map: THREE.Texture): void {
     this.scene.environment = map;
-    this.scene.environmentIntensity = 0.35;
+    this.scene.environmentIntensity = 0.5;
   }
 
   resize(width: number, height: number): void {
@@ -212,8 +241,13 @@ export class UnderwaterScene {
   update(dt: number, time: number, model: CreatureModel, surging: boolean, tension: number, gyro: GyroSystem): void {
     this.uniforms.uTime.value = time;
     this.blur.uniforms.uTime.value = time;
-    this.snow.rotation.y = Math.sin(time * 0.07) * 0.25;
-    this.snow.position.y = Math.sin(time * 0.21) * 0.25;
+    const dust = this.snow.geometry.attributes.position;
+    for (let i = 0; i < dust.count; i++) {
+      dust.setXY(i,
+        wrap(dust.getX(i) + Math.sin(time * 0.3 + i) * dt * 0.05, this.follow.x, 18),
+        wrap(dust.getY(i) - dt * 0.04, this.follow.y, 10));
+    }
+    dust.needsUpdate = true;
     this.uniforms.uTilt.value.set(gyro.x, -gyro.y);
     const len = model.length;
     const g = model.group;
@@ -222,6 +256,7 @@ export class UnderwaterScene {
       this.scene.add(g);
       this.at.set(0, 0, 0);
       this.goal.set(0, 0, 0);
+      this.follow.set(0, 0);
       this.dash = 0;
     }
     const big = Math.max(len, 1.1); // ikan kecil sedikit dibesarkan agar terlihat
@@ -234,11 +269,12 @@ export class UnderwaterScene {
     // melesat: pilih titik jauh di sisi lain (kadang ke atas), lalu sentakan cepat ke sana
     if ((this.dash -= dt) <= 0) {
       this.dash = (surging ? 0.22 : 0.38) + Math.random() * (surging ? 0.18 : 0.35);
-      this.side = -this.side;
+      // sering meneruskan lari ke arah yang sama sehingga jauh ke samping, lalu berbalik
+      if (Math.random() < 0.55 || Math.abs(this.at.x) > halfW * 1.7) this.side = -Math.sign(this.at.x || this.side);
       const leap = Math.random() < 0.3;
       this.goal.set(
-        this.side * halfW * (0.3 + Math.random() * 0.4),
-        leap ? halfH * (0.35 + Math.random() * 0.25) : halfH * (Math.random() * 0.8 - 0.5),
+        THREE.MathUtils.clamp(this.at.x + this.side * halfW * (0.6 + Math.random() * 0.7), -halfW * 2.4, halfW * 2.4),
+        leap ? halfH * (0.5 + Math.random() * 0.45) : halfH * (Math.random() * 1.3 - 0.8),
         Math.random() * 1.6 - 1,
       );
     }
@@ -265,7 +301,7 @@ export class UnderwaterScene {
 
     // senar dari permukaan ke mulut
     const mouth = at.clone().addScaledVector(dir, big * 0.42);
-    const top = new THREE.Vector3(at.x * 0.3 - 1, 5.5, -1);
+    const top = new THREE.Vector3(this.follow.x + (at.x - this.follow.x) * 0.3 - 1, this.follow.y + 5.5, -1);
     const line = this.line.geometry.attributes.position;
     const wobble = Math.min(tension, 100) / 100;
     for (let i = 0; i < 16; i++) {
@@ -281,9 +317,10 @@ export class UnderwaterScene {
     const size = this.bubbles.geometry.attributes.aSize;
     for (let i = 0; i < BUBBLES; i++) {
       let y = pos.getY(i) + dt * (0.25 + size.getX(i) * 6);
-      if (y > 4.5) y = -4.5;
+      if (y > this.follow.y + 4.5) y -= 9;
+      else if (y < this.follow.y - 4.5) y += 9;
       pos.setY(i, y);
-      pos.setX(i, pos.getX(i) + Math.sin(time * 2 + i) * dt * 0.08);
+      pos.setX(i, wrap(pos.getX(i) + Math.sin(time * 2 + i) * dt * 0.08, this.follow.x, 16));
     }
     this.burst += dt * (surging ? 40 : 8) + dt * speed * 14;
     for (; this.burst >= 1; this.burst--) {
@@ -292,15 +329,23 @@ export class UnderwaterScene {
     }
     pos.needsUpdate = true;
 
-    // kamera hampir diam (sedikit terguncang), sehingga lesatan terasa cepat
+    // kamera mengejar tangkapan dengan sedikit tertinggal, agar arah larinya terasa
     const shake = Math.min(speed * 0.004, 0.035);
+    const follow = this.follow;
+    const k = 1 - Math.exp(-dt * 4.5);
+    follow.x += (at.x - follow.x) * k;
+    follow.y += (at.y * 0.75 - follow.y) * k;
+    // jangan sampai tangkapan keluar layar
+    follow.x = THREE.MathUtils.clamp(follow.x, at.x - halfW * 0.55, at.x + halfW * 0.55);
+    follow.y = THREE.MathUtils.clamp(follow.y, at.y - halfH * 0.45, at.y + halfH * 0.45);
     this.camera.position.set(
-      at.x * 0.08 + gyro.x * 0.55 + (Math.random() - 0.5) * shake,
-      -gyro.y * 0.35 + Math.sin(time * 0.5) * 0.1 + (Math.random() - 0.5) * shake,
+      follow.x + gyro.x * 0.55 + (Math.random() - 0.5) * shake,
+      follow.y - gyro.y * 0.35 + Math.sin(time * 0.5) * 0.1 + (Math.random() - 0.5) * shake,
       dist,
     );
-    this.camera.lookAt(at.x * 0.12, at.y * 0.12, 0);
-    this.uniforms.uTilt.value.x += at.x * 0.04;
+    // sedikit menoleh ke arah tangkapan
+    this.camera.lookAt(follow.x + (at.x - follow.x) * 0.3, follow.y + (at.y - follow.y) * 0.3, 0);
+    this.uniforms.uPan.value.set(follow.x / (halfW * 2) * 0.55, follow.y / (halfH * 2) * 0.06);
 
     // arah kabur = perpindahan di layar selama "bukaan rana"
     this.camera.updateMatrixWorld();
