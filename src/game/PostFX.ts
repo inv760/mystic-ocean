@@ -32,6 +32,7 @@ uniform float uFocal;     // piksel per meter pada jarak 1 m
 uniform float uFocus;
 uniform float uDof;
 uniform float uAo;
+uniform float uNight;
 varying vec2 vUv;
 
 float depthAt(vec2 uv) {
@@ -70,15 +71,17 @@ void main() {
   vec3 c = gl_FragColor.rgb;
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.12);
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
-  c += mix(vec3(-0.006, 0.006, 0.012), vec3(0.02, 0.006, -0.012), smoothstep(0.15, 0.85, lum));
-  c = mix(vec3(lum), c, 0.96);
-  c *= 1.0 - smoothstep(0.42, 0.85, length(vUv - 0.5)) * 0.42;
+  c += mix(mix(vec3(-0.008, 0.002, 0.018), vec3(-0.006, 0.006, 0.012), uNight),
+           mix(vec3(0.016, 0.006, -0.012), vec3(0.02, 0.006, -0.012), uNight), smoothstep(0.15, 0.85, lum));
+  c = mix(vec3(lum), c, mix(1.08, 0.96, uNight));
+  c *= 1.0 - smoothstep(0.42, 0.85, length(vUv - 0.5)) * mix(0.18, 0.42, uNight);
   c += (fract(sin(dot(gl_FragCoord.xy, vec2(39.346, 11.135))) * 43758.5453) - 0.5) / 255.0; // dithering
   gl_FragColor.rgb = c;
 }`;
 
 export class PostFX {
   private scene = new THREE.Scene();
+  private threshold = 1.05;
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private main: THREE.WebGLRenderTarget;
@@ -97,11 +100,16 @@ export class PostFX {
     this.composite = material(COMPOSITE, {
       uScene: { value: this.main.texture }, uDepth: { value: this.main.depthTexture },
       uSoft: { value: this.targets[1].texture }, uBloom: { value: this.targets[3].texture }, uBloomWide: { value: this.targets[5].texture },
-      uTexel: { value: new THREE.Vector2() }, uClip: { value: new THREE.Vector2() },
+      uNight: { value: 0 }, uTexel: { value: new THREE.Vector2() }, uClip: { value: new THREE.Vector2() },
       uFocal: { value: 500 }, uFocus: { value: 10 }, uDof: { value: 0 }, uAo: { value: ao ? 0.45 : 0 },
     });
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
+  }
+
+  grade(night: number, bloom: number): void {
+    this.composite.uniforms.uNight.value = night;
+    this.threshold = bloom;
   }
 
   setSize(width: number, height: number): void {
@@ -132,7 +140,7 @@ export class PostFX {
     renderer.setRenderTarget(this.main);
     renderer.render(scene, camera);
     if (dof > 0) this.blurInto(renderer, this.main, 0, 1, 0);
-    this.blurInto(renderer, this.main, 2, 3, 0.75);
+    this.blurInto(renderer, this.main, 2, 3, this.threshold);
     this.blurInto(renderer, this.targets[3], 4, 5, 0);
     const u = this.composite.uniforms;
     (u.uClip.value as THREE.Vector2).set(camera.near, camera.far);

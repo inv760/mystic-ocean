@@ -1,5 +1,5 @@
 // Logika memancing murni (tanpa three.js) supaya bisa diuji terpisah.
-import { pickCreature, type Bait, type Category, type Creature, type Rarity } from '../data/creatures';
+import { pickCreature, type Bait, type Place, type Category, type Creature, type Rarity } from '../data/creatures';
 
 export type Phase = 'idle' | 'casting' | 'waiting' | 'bite' | 'fight' | 'caught';
 export type FishEvent = 'cast' | 'splash' | 'nibble' | 'bite' | 'hooked' | 'surge' | 'attack' | 'strain' | 'caught' | 'lost';
@@ -46,10 +46,10 @@ export class FishingSystem {
     this.t = 0;
   }
 
-  cast(bait: Bait, known: Record<string, unknown> = {}): void {
+  cast(bait: Bait, known: Record<string, unknown> = {}, place: Place = 'day', target?: string): void {
     if (this.phase !== 'idle') return;
-    this.target = pickCreature(bait, this.rng, this.recent, known);
-    this.recent = [...this.recent, this.target.id].slice(-7);
+    this.target = pickCreature(bait, this.rng, this.recent, known, place, target);
+    this.recent = [...this.recent, this.target.id].slice(-4);
     const k = this.rng();
     const lerp = (r: [number, number]) => Math.round((r[0] + (r[1] - r[0]) * k) * 10) / 10;
     this.hooked = { creature: this.target, length: lerp(this.target.length), weight: lerp(this.target.weight) };

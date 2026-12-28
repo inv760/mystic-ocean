@@ -13,9 +13,11 @@ import { PostFX } from './PostFX';
 import { MIRROR_LAYER, WaterMirror } from './WaterMirror';
 import { UnderwaterScene } from './UnderwaterScene';
 import { AquariumScene } from './AquariumScene';
+import { THEME } from './theme';
+import { mission } from '../data/missions';
 import type { HapticSystem } from './HapticSystem';
 import type { AudioSystem } from './AudioSystem';
-import type { Bait, Creature } from '../data/creatures';
+import type { Bait, Creature, Place } from '../data/creatures';
 
 export interface Telemetry { x: number; z: number; heading: number; speed: number; fps: number }
 
@@ -44,6 +46,7 @@ export class GameScene {
   private boat: BoatController;
   private view: CameraController;
   private quality: Quality;
+  private place: Place = 'day';
   private scale = 1; // resolusi dinamis
   private time = 0;
   private last = performance.now();
@@ -80,12 +83,7 @@ export class GameScene {
 
     this.sky = new SkySystem(this.sunDir);
     this.ocean = new OceanSystem(this.sunDir, this.sky.map, q.rings, q.segments, q.detail);
-    this.sky.onReady = () => {
-      this.envMap = this.sky.environment(this.renderer);
-      this.scene.environment = this.envMap.texture;
-      this.scene.environmentIntensity = 1.6;
-      this.under.setEnvironment(this.envMap.texture);
-    };
+    this.sky.onReady = () => this.refreshSky();
     this.boat = new BoatController(save.boat.x, save.boat.z, save.boat.heading);
     this.view = new CameraController(this.camera, canvas);
     this.aquarium = new AquariumScene(canvas);
@@ -119,9 +117,38 @@ export class GameScene {
 
     this.camera.position.set(save.boat.x, 7, save.boat.z + 16);
     this.applyQuality(this.quality);
+    this.setPlace(save.place);
     window.addEventListener('resize', this.resize);
     document.addEventListener('visibilitychange', this.persist);
     this.renderer.setAnimationLoop(this.tick);
+  }
+
+  private refreshSky(): void {
+    this.envMap?.dispose();
+    this.envMap = this.sky.environment(this.renderer);
+    this.scene.environment = this.envMap.texture;
+    this.scene.environmentIntensity = THEME[this.place].env;
+    this.under.setEnvironment(this.envMap.texture);
+  }
+
+  /** Ganti tempat memancing: siang atau malam. */
+  setPlace(place: Place): void {
+    this.place = place;
+    const t = THEME[place];
+    this.sky.setPlace(place);
+    this.ocean.setPlace(place);
+    this.under.setPlace(place);
+    this.audio.setPlace(place);
+    this.fishView.tint(t.splash[0], t.splash[1]);
+    this.sun.color.set(t.sun[0]);
+    this.sun.intensity = t.sun[1];
+    this.ambient.color.set(t.ambient[0]);
+    this.ambient.groundColor.set(t.ambient[1]);
+    this.ambient.intensity = t.ambient[2];
+    this.renderer.toneMappingExposure = t.exposure;
+    for (const lamp of this.boat.group.userData.lamps as THREE.Group[]) lamp.visible = t.lanterns;
+    this.post?.grade(t.night, t.bloom);
+    if (this.envMap) this.refreshSky();
   }
 
   applyQuality(quality: Quality): void {
@@ -138,6 +165,7 @@ export class GameScene {
     }
     this.post?.dispose();
     this.post = q.post ? new PostFX(q.post, q.ao) : null;
+    this.post?.grade(THEME[this.place].night, THEME[this.place].bloom);
     this.mirror?.dispose();
     this.mirror = q.mirror ? new WaterMirror() : null;
     if (!this.mirror) this.ocean.setMirror(null, 1, 1);
@@ -152,7 +180,8 @@ export class GameScene {
   cast(bait: Bait): void {
     this.boat.speed = 0;
     this.view.reset();
-    this.fishing.cast(bait, loadSave().catches);
+    const save = loadSave();
+    this.fishing.cast(bait, save.catches, this.place, mission(this.place, save.missions[this.place].level).target.id);
     this.publish();
   }
 
@@ -305,8 +334,9 @@ export class GameScene {
     const close = this.fishView.closeLight;
     if (close) this.fill.position.set(close.x, 0.5, close.z);
     else this.fill.position.set(0.4, 0.5, 1);
-    this.fill.color.set(close ? '#cfe0ff' : '#5a76b0');
-    this.fill.intensity = close ? 3.2 : 0.3;
+    const [fillColor, fillPower] = close ? THEME[this.place].closeFill : THEME[this.place].fill;
+    this.fill.color.set(fillColor);
+    this.fill.intensity = fillPower;
     // api lentera berkedip tak menentu, sesekali hampir padam
     (this.boat.group.userData.lamps as THREE.Group[]).forEach((lamp, i) => {
       const t = this.time * 9 + i * 37;

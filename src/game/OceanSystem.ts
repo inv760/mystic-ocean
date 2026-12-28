@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import vert from '../shaders/ocean.vert?raw';
-import frag from '../shaders/ocean.frag?raw';
-import { HORIZON, SUN_U, ZENITH } from './SkySystem';
+import nightFrag from '../shaders/ocean.frag?raw';
+import dayFrag from '../shaders/ocean_day.frag?raw';
+import { THEME } from './theme';
+import type { Place } from '../data/creatures';
+import { SUN_U } from './SkySystem';
 import { WAVES } from './waves';
 
 /** Grid polar: rapat di dekat perahu, renggang di cakrawala. */
@@ -35,16 +38,16 @@ export class OceanSystem {
   constructor(sunDir: THREE.Vector3, sky: THREE.Texture, rings: number, segments: number, detail: number) {
     const material = new THREE.ShaderMaterial({
       vertexShader: vert,
-      fragmentShader: frag,
+      fragmentShader: dayFrag,
       transparent: true,
       uniforms: {
         uTime: { value: 0 },
         uWaves: { value: WAVES.map((w) => new THREE.Vector4(...w)) },
         uSunDir: { value: sunDir },
-        uDeep: { value: new THREE.Color('#021624') },
-        uShallow: { value: new THREE.Color('#06343c') },
-        uHorizon: { value: new THREE.Color(HORIZON) },
-        uZenith: { value: new THREE.Color(ZENITH) },
+        uDeep: { value: new THREE.Color() },
+        uShallow: { value: new THREE.Color() },
+        uHorizon: { value: new THREE.Color() },
+        uZenith: { value: new THREE.Color() },
         uBoat: { value: new THREE.Vector4() },
         uRipple: { value: new THREE.Vector4() },
         uDetail: { value: detail },
@@ -59,6 +62,17 @@ export class OceanSystem {
     this.mesh = new THREE.Mesh(radialGrid(rings, segments, 700), material);
     this.mesh.frustumCulled = false; // vertex digeser di shader
     this.mesh.renderOrder = 1;
+  }
+
+  setPlace(place: Place): void {
+    const t = THEME[place];
+    const m = this.mesh.material;
+    m.fragmentShader = place === 'day' ? dayFrag : nightFrag;
+    m.uniforms.uDeep.value.set(t.deep);
+    m.uniforms.uShallow.value.set(t.shallow);
+    m.uniforms.uHorizon.value.set(t.horizon);
+    m.uniforms.uZenith.value.set(t.zenith);
+    m.needsUpdate = true;
   }
 
   setQuality(rings: number, segments: number, detail: number): void {

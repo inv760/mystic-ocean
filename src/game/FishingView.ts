@@ -116,6 +116,10 @@ export class FishingView {
     this.tip.copy(curve.v2);
   }
 
+  tint(color: string, strength: number): void {
+    this.splash.tint(color, strength);
+  }
+
   onCast(creature: Creature): void {
     preloadCreature(creature);
     this.clearCreature();

@@ -1,5 +1,7 @@
 // Adegan bawah laut: latar lukisan dengan paralaks, sinar, gelembung, dan tangkapan yang berenang.
 import * as THREE from 'three';
+import { THEME } from './theme';
+import type { Place } from '../data/creatures';
 import type { CreatureModel } from './creatureModel';
 import type { GyroSystem } from './GyroSystem';
 
@@ -11,6 +13,7 @@ uniform float uTime;
 uniform float uAspect;
 uniform vec2 uTilt;
 uniform vec2 uPan;       // geseran kamera yang mengikuti tangkapan
+uniform float uNight;
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -39,6 +42,7 @@ void main() {
   // kilau permukaan
   float top = smoothstep(0.82, 1.0, uv.y);
   col += vec3(0.6, 0.85, 1.0) * pow(noise(uv * vec2(34.0, 70.0) + uTime * 0.9), 5.0) * top * 0.6;
+  if (uNight > 0.5) {
   // malam di kedalaman: nyaris hitam kehijauan, hanya sisa cahaya bulan dari atas
   float l = dot(col, vec3(0.3, 0.6, 0.1));
   col = vec3(0.006, 0.024, 0.032) + vec3(0.06, 0.2, 0.21) * pow(l, 1.7) * (0.45 + 0.75 * smoothstep(0.0, 1.0, vUv.y));
@@ -61,11 +65,13 @@ void main() {
     float eye = max(exp(-length((e - vec2(gap, 0.0)) * lid) * 420.0), exp(-length((e + vec2(gap, 0.0)) * lid) * 420.0));
     col += mix(vec3(0.5, 0.9, 0.35), vec3(0.9, 0.25, 0.12), step(0.7, hash(vec2(turn, 6.1)))) * eye * open * 1.6;
   }
+  }
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
 
-const RAYS_FRAG = `uniform float uTime;
+const RAYS_FRAG = `uniform float uNight;
+uniform float uTime;
 uniform float uAspect;
 uniform vec2 uTilt;
 varying vec2 vUv;
@@ -77,11 +83,11 @@ void main() {
   float a = atan(d.x, -d.y);
   float beam = noise(a * 14.0 + uTime * 0.35) * noise(a * 31.0 - uTime * 0.5);
   float fade = exp(-length(d) * 1.35) * smoothstep(1.25, 0.2, abs(a));
-  vec3 col = vec3(0.16, 0.4, 0.42) * beam * fade * 0.55;
-  col += vec3(0.4, 0.6, 0.55) * exp(-length(d - vec2(0.0, -0.2)) * 5.0) * 0.08;
+  vec3 col = mix(vec3(0.55, 0.88, 1.0) * 1.15, vec3(0.16, 0.4, 0.42) * 0.55, uNight) * beam * fade;
+  col += mix(vec3(0.8, 0.95, 1.0) * 0.18, vec3(0.4, 0.6, 0.55) * 0.08, uNight) * exp(-length(d - vec2(0.0, -0.2)) * 5.0);
   // vinyet sinematik tipis
   vec2 q = vUv - 0.5;
-  float shade = smoothstep(0.2, 0.75, length(q)) * 0.75;
+  float shade = smoothstep(mix(0.35, 0.2, uNight), 0.75, length(q)) * mix(0.35, 0.75, uNight);
   gl_FragColor = vec4(col * (1.0 - shade), shade);
 }`;
 
@@ -92,17 +98,19 @@ void main() {
   gl_PointSize = aSize * uScale / -mv.z;
   gl_Position = projectionMatrix * mv;
 }`;
-const BUBBLE_FRAG = `void main() {
+const BUBBLE_FRAG = `uniform float uNight;
+void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float r = length(p);
   if (r > 1.0) discard;
   float rim = smoothstep(0.55, 0.95, r) * smoothstep(1.0, 0.92, r);
   float glint = smoothstep(0.3, 0.0, length(p - vec2(-0.35, -0.35)));
-  gl_FragColor = vec4(vec3(0.35, 0.62, 0.66), (rim * 0.85 + glint * 0.9 + 0.06) * 0.55);
+  gl_FragColor = vec4(mix(vec3(0.85, 0.97, 1.0), vec3(0.35, 0.62, 0.66), uNight), (rim * 0.85 + glint * 0.9 + 0.06) * mix(1.0, 0.55, uNight));
 }`;
 
 // kabur gerak: piksel diambil berulang ke arah gerak, makin jauh makin samar (jejak di belakang)
-const BLUR_FRAG = `uniform sampler2D uLayer;
+const BLUR_FRAG = `uniform float uNight;
+uniform sampler2D uLayer;
 uniform vec2 uDir;
 uniform float uTime;
 varying vec2 vUv;
@@ -123,7 +131,7 @@ void main() {
   vec2 p = vUv * vec2(22.0, 12.0);
   float w = sin(p.x + uTime * 1.7 + sin(p.y * 1.3 + uTime)) + sin(p.y * 1.6 - uTime * 2.1 + sin(p.x * 0.9 - uTime * 1.2));
   float caustic = pow(1.0 - abs(w) * 0.5, 6.0);
-  gl_FragColor.rgb *= 1.0 + vec3(0.1, 0.35, 0.35) * caustic * (0.25 + vUv.y * 0.75);
+  gl_FragColor.rgb *= 1.0 + mix(vec3(0.35, 0.75, 0.85), vec3(0.1, 0.35, 0.35), uNight) * caustic * (0.25 + vUv.y * 0.75);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   gl_FragColor = vec4(gl_FragColor.rgb * c.a, c.a);
@@ -139,8 +147,11 @@ export class UnderwaterScene {
   private uniforms = {
     uMap: { value: null as THREE.Texture | null }, uTime: { value: 0 },
     uAspect: { value: 16 / 9 }, uTilt: { value: new THREE.Vector2() }, uScale: { value: 500 },
-    uPan: { value: new THREE.Vector2() },
+    uPan: { value: new THREE.Vector2() }, uNight: { value: 0 },
   };
+  private lights: { front: THREE.DirectionalLight; sun: THREE.DirectionalLight; rim: THREE.DirectionalLight; hemi: THREE.HemisphereLight } | null = null;
+  private fogRange = 16;
+  private envLevel = 0.5;
   private bubbles: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private line: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   private burst = 0;
@@ -150,7 +161,7 @@ export class UnderwaterScene {
   private layer = new THREE.WebGLRenderTarget(1280, 576, { type: THREE.HalfFloatType, samples: 4 });
   private blur = new THREE.ShaderMaterial({
     vertexShader: QUAD_VERT, fragmentShader: BLUR_FRAG, depthTest: false, depthWrite: false,
-    uniforms: { uLayer: { value: null as THREE.Texture | null }, uDir: { value: new THREE.Vector2() }, uTime: { value: 0 } },
+    uniforms: { uLayer: { value: null as THREE.Texture | null }, uDir: { value: new THREE.Vector2() }, uTime: { value: 0 }, uNight: { value: 0 } },
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
   private at = new THREE.Vector3();
@@ -215,7 +226,9 @@ export class UnderwaterScene {
     const rim = new THREE.DirectionalLight('#38e0b0', 2.2);
     rim.position.set(4, 1, -3);
     this.back.add(this.bubbles, this.line, this.snow);
-    this.scene.add(sun, rim, new THREE.HemisphereLight('#5a9aaa', '#0a2028', 1.6));
+    const hemi = new THREE.HemisphereLight('#5a9aaa', '#0a2028', 1.6);
+    this.scene.add(sun, rim, hemi);
+    this.lights = { front, sun, rim, hemi };
     this.blur.uniforms.uLayer.value = this.layer.texture;
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blur);
     screen.frustumCulled = false;
@@ -225,7 +238,24 @@ export class UnderwaterScene {
 
   setEnvironment(map: THREE.Texture): void {
     this.scene.environment = map;
-    this.scene.environmentIntensity = 0.5;
+    this.scene.environmentIntensity = this.envLevel;
+  }
+
+  setPlace(place: Place): void {
+    const t = THEME[place], u = t.under, l = this.lights!;
+    this.uniforms.uNight.value = this.blur.uniforms.uNight.value = t.night;
+    for (const key of ['front', 'sun', 'rim'] as const) {
+      l[key].color.set(u[key][0]);
+      l[key].intensity = u[key][1];
+    }
+    l.hemi.color.set(u.hemi[0]);
+    l.hemi.groundColor.set(u.hemi[1]);
+    l.hemi.intensity = u.hemi[2];
+    (this.scene.fog as THREE.Fog).color.set(u.fog);
+    this.fogRange = u.far;
+    this.envLevel = this.scene.environmentIntensity = u.env;
+    (this.snow.material as THREE.PointsMaterial).color.set(u.snow);
+    this.line.material.color.set(u.line);
   }
 
   resize(width: number, height: number): void {
@@ -265,7 +295,7 @@ export class UnderwaterScene {
     const dist = 2.3 + big * 0.95; // yang panjang tampak lebih besar di layar
     const fog = this.scene.fog as THREE.Fog;
     fog.near = Math.max(3.5, dist * 0.9);
-    fog.far = fog.near + 16;
+    fog.far = fog.near + this.fogRange;
     const halfH = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * dist;
     const halfW = halfH * this.camera.aspect;
 

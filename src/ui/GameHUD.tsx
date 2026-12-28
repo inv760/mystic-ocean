@@ -13,18 +13,21 @@ interface Props {
   coins: number;
   exp: number;
   fishing: boolean;
+  place: string;
+  onPlaces: () => void;
 }
 
-export default function GameHUD({ data, paused, onPause, onSettings, onCamera, onGrab, onCollection, coins, exp, fishing }: Props) {
+export default function GameHUD({ data, paused, onPause, onSettings, onCamera, onGrab, onCollection, coins, exp, fishing, place, onPlaces }: Props) {
   return (
     <>
       <div className="top-left">
         <div className="pill">Lv.{Math.floor(exp / 200) + 1} · {exp % 200}/200 <em>|</em> <i className="coin" /> {coins}</div>
         <div className="radar"><MiniMap data={data} /><i /></div>
-        <div className="pill">Tropical Ocean</div>
+        <div className="pill">{place}</div>
       </div>
       <div className="top-right">
         <span className="pill">⏱ {Math.abs(data.speed * 1.94).toFixed(1)} knot · {data.fps} FPS</span>
+        <button onClick={onPlaces} disabled={fishing}>Peta</button>
         <button onClick={onCollection}>Koleksi</button>
         <button onClick={onCamera}>Kamera</button>
         <button onClick={onSettings}>Setelan</button>

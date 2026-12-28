@@ -1,9 +1,12 @@
-export default function MainMenu({ onStart }: { onStart: () => void }) {
+/** Menu utama memakai gambar buatan pemilik game; tombolnya area sentuh di atas gambar. */
+export default function MainMenu({ onPlay, onSettings }: { onPlay: () => void; onSettings: () => void }) {
   return (
-    <div className="overlay menu">
-      <h1>MYSTIC OCEAN</h1>
-      <p>Realistic Mermaid Fishing</p>
-      <button className="primary" onClick={onStart}>Berlayar</button>
+    <div className="home">
+      <div className="art">
+        <img src="./img/menu.webp" alt="Mystic Ocean" />
+        <button className="art-play" aria-label="Play" onClick={onPlay} />
+        <button className="art-setting" aria-label="Setting" onClick={onSettings} />
+      </div>
     </div>
   );
 }

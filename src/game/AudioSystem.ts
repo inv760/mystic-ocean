@@ -1,5 +1,6 @@
 // Suara: sebagian disintesis Web Audio, sebagian berkas di public/audio. Aktif setelah sentuhan pertama.
 import type { FishEvent } from './FishingSystem';
+import type { Place } from '../data/creatures';
 
 const FILES = ['melawan', 'dalam_air', 'tetes', 'cebur_besar', 'cebur_sedang', 'cebur_kecil',
   'kibas1', 'kibas2', 'kibas3', 'kibas4', 'kibas5', 'kibas6'];
@@ -20,6 +21,7 @@ export class AudioSystem {
   private samples = new Map<string, AudioBuffer>();
   private loops = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>();
   private mode: AudioMode = 'surface';
+  private place: Place = 'day';
 
   constructor(private musicVol: number, private sfxVol: number) {}
 
@@ -58,8 +60,9 @@ export class AudioSystem {
     void this.load();
     this.chords();
     this.timers.push(window.setInterval(() => this.chords(), 6000));
-    this.timers.push(window.setInterval(() => Math.random() < 0.3 && this.moan(), 5000));
-    this.timers.push(window.setInterval(() => Math.random() < 0.35 && this.creak(), 3700));
+    this.timers.push(window.setInterval(() => this.place === 'night' && Math.random() < 0.3 && this.moan(), 5000));
+    this.timers.push(window.setInterval(() => this.place === 'night' && Math.random() < 0.35 && this.creak(), 3700));
+    this.timers.push(window.setInterval(() => this.place === 'day' && Math.random() < 0.35 && this.gull(), 4000));
     document.addEventListener('visibilitychange', this.visibility);
   }
 
@@ -211,11 +214,22 @@ export class AudioSystem {
   }
 
   private chords(): void {
-    const roots = [[110, 130.8, 155.6], [103.8, 130.8, 155.6], [98, 116.5, 146.8], [110, 116.5, 164.8]]; // minor dan sumbang
+    const roots = this.place === 'day'
+      ? [[220, 261.6, 329.6], [174.6, 220, 261.6], [130.8, 196, 329.6], [196, 246.9, 293.7]] // cerah
+      : [[110, 130.8, 155.6], [103.8, 130.8, 155.6], [98, 116.5, 146.8], [110, 116.5, 164.8]]; // minor dan sumbang
     const chord = roots[this.bar++ % roots.length];
     for (const f of chord) this.tone(f, 6.8, 0.05, { type: 'triangle', attack: 2.2, to: this.ambientMusic });
     this.tone(chord[0] / 2, 6.5, 0.08, { attack: 1.5, to: this.ambientMusic });
     [2, 0].forEach((n, i) => this.tone(chord[n] * 4, 2.2, 0.018, { delay: 1.5 + i * 2.3, attack: 0.4, to: this.echo }));
+  }
+
+  private gull(): void {
+    const base = 1300 + Math.random() * 500;
+    for (let i = 0; i < 3; i++) this.tone(base, 0.22, 0.03, { type: 'sawtooth', slide: base * 0.6, delay: i * 0.3, attack: 0.05 });
+  }
+
+  setPlace(place: Place): void {
+    this.place = place;
   }
 
   /** Lenguhan panjang dari kedalaman. */

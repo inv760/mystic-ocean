@@ -76,6 +76,15 @@ export class SplashSystem {
     }
   }
 
+  /** Malam: air lebih redup dan kebiruan. */
+  tint(color: string, strength: number): void {
+    const sizes = [0.95, 0.75, 0.16];
+    [this.drops, this.blobs, this.mist].forEach((p, i) => {
+      p.points.material.color.set(color);
+      p.points.material.opacity = sizes[i] * strength;
+    });
+  }
+
   /** Satu tetes air jatuh dari kulit. */
   drip(x: number, y: number, z: number, big: boolean): void {
     (big ? this.blobs : this.drops).add(x, y, z, (Math.random() - 0.5) * 0.15, -Math.random() * 0.8, (Math.random() - 0.5) * 0.15, 1.1);

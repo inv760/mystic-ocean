@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import vert from '../shaders/sky.vert?raw';
-import frag from '../shaders/sky.frag?raw';
+import nightFrag from '../shaders/sky.frag?raw';
+import dayFrag from '../shaders/sky_day.frag?raw';
+import { THEME } from './theme';
+import type { Place } from '../data/creatures';
 
-export const HORIZON = '#1b2a35';
-export const ZENITH = '#050b16';
 export const SUN_U = 447 / 4668; // posisi matahari pada panorama
 
 export class SkySystem {
   readonly mesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private birds: THREE.Sprite[] = [];
-  private frames: THREE.CanvasTexture[] = [0.9, 0.35, -0.45, 0.1].map(birdTexture);
+  private frames: THREE.CanvasTexture[] = [0.9, 0.35, -0.45, 0.1].map((lift) => birdTexture(lift, THEME.day.bird));
   private texture: THREE.Texture;
 
   /** Dipanggil setelah gambar langit selesai dimuat. */
@@ -25,13 +26,13 @@ export class SkySystem {
       new THREE.SphereGeometry(900, 48, 32),
       new THREE.ShaderMaterial({
         vertexShader: vert,
-        fragmentShader: frag,
+        fragmentShader: dayFrag,
         side: THREE.BackSide,
         depthWrite: false,
         uniforms: {
           uTime: { value: 0 }, uSunDir: { value: sunDir }, uSky: { value: this.texture },
           uSunAz: { value: Math.atan2(sunDir.x, -sunDir.z) }, uSunU: { value: SUN_U }, uShift: { value: 0 },
-          uHorizon: { value: new THREE.Color(HORIZON) }, uZenith: { value: new THREE.Color(ZENITH) }, uEnv: { value: 0 },
+          uHorizon: { value: new THREE.Color() }, uZenith: { value: new THREE.Color() }, uEnv: { value: 0 },
         },
       }),
     );
@@ -40,6 +41,17 @@ export class SkySystem {
       this.birds.push(bird);
       this.mesh.add(bird);
     }
+  }
+
+  setPlace(place: Place): void {
+    const t = THEME[place];
+    const m = this.mesh.material;
+    m.fragmentShader = place === 'day' ? dayFrag : nightFrag;
+    m.uniforms.uHorizon.value.set(t.horizon);
+    m.uniforms.uZenith.value.set(t.zenith);
+    m.needsUpdate = true;
+    this.frames.forEach((f) => f.dispose());
+    this.frames = [0.9, 0.35, -0.45, 0.1].map((lift) => birdTexture(lift, t.bird));
   }
 
   get map(): THREE.Texture {
@@ -84,7 +96,7 @@ export class SkySystem {
 }
 
 /** Camar dilihat dari jauh; lift = posisi ujung sayap (positif = ke atas). */
-function birdTexture(lift: number): THREE.CanvasTexture {
+function birdTexture(lift: number, colors: readonly string[]): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 64;
@@ -93,13 +105,13 @@ function birdTexture(lift: number): THREE.CanvasTexture {
     ctx.save();
     ctx.translate(64, 34);
     ctx.scale(side, 1);
-    ctx.fillStyle = '#0b0f16';
+    ctx.fillStyle = colors[0];
     ctx.beginPath();
     ctx.moveTo(0, -4);
     ctx.quadraticCurveTo(26, -8 - lift * 24, 60, -lift * 26);
     ctx.quadraticCurveTo(28, 2 - lift * 14, 0, 5);
     ctx.fill();
-    ctx.fillStyle = '#05070b';
+    ctx.fillStyle = colors[1];
     ctx.beginPath();
     ctx.moveTo(60, -lift * 26);
     ctx.lineTo(45, -lift * 23 - 4);
@@ -107,7 +119,7 @@ function birdTexture(lift: number): THREE.CanvasTexture {
     ctx.fill();
     ctx.restore();
   }
-  ctx.fillStyle = '#0b0f16';
+  ctx.fillStyle = colors[2];
   ctx.beginPath();
   ctx.ellipse(64, 35, 5, 9, 0, 0, Math.PI * 2);
   ctx.fill();

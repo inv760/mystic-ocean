@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { GameScene, type FishingState, type Telemetry } from './game/GameScene';
-import { CREATURES, VALUE, type Bait, type Creature } from './data/creatures';
+import { CREATURES, PLACES, VALUE, type Bait, type Creature, type Place } from './data/creatures';
+import { advance } from './data/missions';
+import MissionBar from './ui/MissionBar';
+import Places from './ui/Places';
 import Aquarium from './ui/Aquarium';
 import Collection from './ui/Collection';
 import FishingPanel from './ui/FishingPanel';
@@ -20,7 +23,11 @@ export default function App() {
   const [volume, setVolume] = useState({ music: save.music, sfx: save.sfx });
   const [quality, setQuality] = useState<Quality>(save.quality);
   const [vibration, setVibration] = useState(save.vibration);
-  const [started, setStarted] = useState(false);
+  const [screen_, setScreen] = useState<'menu' | 'places' | 'game'>('menu');
+  const started = screen_ === 'game';
+  const [place, setPlace] = useState<Place>(save.place);
+  const [missions, setMissions] = useState(save.missions);
+  const [notice, setNotice] = useState('');
   const [paused, setPaused] = useState(false);
   const [settings, setSettings] = useState(false);
   const [error, setError] = useState('');
@@ -50,16 +57,24 @@ export default function App() {
     if (!r) return;
     const value = VALUE[r.creature.rarity];
     const old = profile.catches[r.creature.id];
+    const step_ = advance(place, missions[place], r.creature.id, r.weight);
+    const reward = step_.done?.reward ?? 0;
+    const nextMissions = { ...missions, [place]: step_.progress };
+    setMissions(nextMissions);
+    if (step_.done) {
+      setNotice(`Misi selesai! +${reward} koin`);
+      audio.current.event('caught', true, false);
+    }
     const next = {
       // simpan: koin + masuk koleksi. lepaskan: EXP dua kali lipat.
-      coins: profile.coins + (keep ? value : 0),
-      exp: profile.exp + Math.ceil(value / (keep ? 2 : 1)),
+      coins: profile.coins + (keep ? value : 0) + reward,
+      exp: profile.exp + Math.ceil(value / (keep ? 2 : 1)) + Math.ceil(reward / 2),
       catches: keep
         ? { ...profile.catches, [r.creature.id]: { count: (old?.count ?? 0) + 1, best: Math.max(old?.best ?? 0, r.weight) } }
         : profile.catches,
     };
     setProfile(next);
-    writeSave(next);
+    writeSave({ ...next, missions: nextMissions });
     haptic.current.play('confirm');
     game.current?.finishCatch();
   };
@@ -72,10 +87,24 @@ export default function App() {
     setViewing(owned[(i + by + owned.length) % owned.length]);
   };
 
-  const start = () => {
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(''), 3500);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const choose = (p: Place) => {
+    haptic.current.play('confirm');
+    setPlace(p);
+    writeSave({ place: p });
+    game.current?.setPlace(p);
+    setScreen('game');
+  };
+
+  const play = () => {
     haptic.current.play('confirm');
     audio.current.start();
-    setStarted(true);
+    setScreen('places');
     // Layar penuh + kunci landscape; boleh gagal (mis. iOS / desktop)
     const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
     document.documentElement.requestFullscreen?.()
@@ -87,7 +116,10 @@ export default function App() {
     <>
       <canvas ref={canvas} className="game" />
       {error && <div className="overlay"><p>{error}</p></div>}
-      {!error && !started && <MainMenu onStart={start} />}
+      {!error && screen_ === 'menu' && <MainMenu onPlay={play} onSettings={() => { audio.current.start(); setSettings(true); }} />}
+      {screen_ === 'places' && <Places catches={profile.catches} missions={missions} onPick={choose} onBack={() => setScreen('menu')} />}
+      {started && !fishing.cine && !viewing && !collection && fishing.phase !== 'fight' && <MissionBar place={place} progress={missions[place]} />}
+      {notice && <div className="notice">{notice}</div>}
       {started && !fishing.cine && !viewing && (
         <GameHUD
           data={data}
@@ -99,6 +131,8 @@ export default function App() {
           coins={profile.coins}
           exp={profile.exp}
           onCollection={() => setCollection(true)}
+          place={`${PLACES[place].name} · ${PLACES[place].time}`}
+          onPlaces={() => { haptic.current.play('tap'); setScreen('places'); }}
           fishing={fishing.phase !== 'idle'}
         />
       )}
@@ -114,7 +148,7 @@ export default function App() {
           onSkip={() => game.current?.skipCine()}
         />
       )}
-      {collection && !viewing && <Collection catches={profile.catches} onClose={() => setCollection(false)} onView={setViewing} />}
+      {collection && !viewing && <Collection catches={profile.catches} place={place} onClose={() => setCollection(false)} onView={setViewing} />}
       {viewing && <Aquarium creature={viewing} info={profile.catches[viewing.id]} onStep={step} onBack={() => setViewing(null)} />}
       {settings && (
         <Settings
