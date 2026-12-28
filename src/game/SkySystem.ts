@@ -4,7 +4,7 @@ import frag from '../shaders/sky.frag?raw';
 
 export const HORIZON = '#bddcf7';
 export const ZENITH = '#2b86de';
-const SUN_U = 447 / 4668; // posisi matahari pada panorama
+export const SUN_U = 447 / 4668; // posisi matahari pada panorama
 
 export class SkySystem {
   readonly mesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
@@ -12,8 +12,11 @@ export class SkySystem {
   private frames: THREE.CanvasTexture[] = [0.9, 0.35, -0.45, 0.1].map(birdTexture);
   private texture: THREE.Texture;
 
+  /** Dipanggil setelah gambar langit selesai dimuat. */
+  onReady: () => void = () => undefined;
+
   constructor(sunDir: THREE.Vector3) {
-    this.texture = new THREE.TextureLoader().load('./img/sky.webp');
+    this.texture = new THREE.TextureLoader().load('./img/sky.webp', () => this.onReady());
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.wrapS = THREE.RepeatWrapping;
     this.texture.minFilter = THREE.LinearFilter; // tanpa mipmap: tidak ada garis sambungan
@@ -28,7 +31,7 @@ export class SkySystem {
         uniforms: {
           uTime: { value: 0 }, uSunDir: { value: sunDir }, uSky: { value: this.texture },
           uSunAz: { value: Math.atan2(sunDir.x, -sunDir.z) }, uSunU: { value: SUN_U }, uShift: { value: 0 },
-          uHorizon: { value: new THREE.Color(HORIZON) }, uZenith: { value: new THREE.Color(ZENITH) },
+          uHorizon: { value: new THREE.Color(HORIZON) }, uZenith: { value: new THREE.Color(ZENITH) }, uEnv: { value: 0 },
         },
       }),
     );
@@ -37,6 +40,23 @@ export class SkySystem {
       this.birds.push(bird);
       this.mesh.add(bird);
     }
+  }
+
+  get map(): THREE.Texture {
+    return this.texture;
+  }
+
+  /** Cahaya lingkungan dari langit: pantulan dan cahaya isian semua material PBR. */
+  environment(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const scene = new THREE.Scene();
+    const dome = new THREE.Mesh(this.mesh.geometry, this.mesh.material);
+    scene.add(dome);
+    this.mesh.material.uniforms.uEnv.value = 1;
+    const target = pmrem.fromScene(scene, 0, 1, 1200);
+    this.mesh.material.uniforms.uEnv.value = 0;
+    pmrem.dispose();
+    return target;
   }
 
   update(time: number, center: THREE.Vector3, shift: number): void {

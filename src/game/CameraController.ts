@@ -81,6 +81,11 @@ export class CameraController {
     this.camera.lookAt(this.target);
   }
 
+  /** Jarak ke titik yang sedang disorot (untuk depth of field). */
+  get focus(): number {
+    return this.camera.position.distanceTo(this.target);
+  }
+
   dispose(): void {
     this.el.removeEventListener('pointerdown', this.down);
     this.el.removeEventListener('pointermove', this.move);

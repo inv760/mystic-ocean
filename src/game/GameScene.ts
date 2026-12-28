@@ -9,6 +9,8 @@ import { input } from './inputState';
 import { FishingSystem, type Catch, type FishEvent, type Phase } from './FishingSystem';
 import { FishingView } from './FishingView';
 import { GyroSystem } from './GyroSystem';
+import { PostFX } from './PostFX';
+import { MIRROR_LAYER, WaterMirror } from './WaterMirror';
 import { UnderwaterScene } from './UnderwaterScene';
 import type { HapticSystem } from './HapticSystem';
 import type { AudioSystem } from './AudioSystem';
@@ -28,8 +30,14 @@ export class GameScene {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 2000);
   private sunDir = new THREE.Vector3(-0.47, 0.22, -0.855).normalize();
-  private sun = new THREE.DirectionalLight('#ffefd2', 3.0);
-  private fill = new THREE.DirectionalLight('#bfd8ff', 1.3); // cahaya isian dari buritan
+  private sun = new THREE.DirectionalLight('#ffe9c6', 3.4);
+  private fill = new THREE.DirectionalLight('#bfd8ff', 0.45); // cahaya isian dari buritan
+  private ambient = new THREE.HemisphereLight('#d6e8ff', '#77736c', 1.15);
+  // arah lampu sedikit lebih tinggi dari matahari di gambar agar bayangan dek tidak terlalu panjang
+  private lightDir = new THREE.Vector3(-0.47, 0.55, -0.7).normalize();
+  private post: PostFX | null = null;
+  private mirror: WaterMirror | null = null;
+  private envMap: THREE.WebGLRenderTarget | null = null;
   private ocean: OceanSystem;
   private sky: SkySystem;
   private boat: BoatController;
@@ -64,24 +72,34 @@ export class GameScene {
     const q = QUALITY[this.quality];
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    this.ocean = new OceanSystem(this.sunDir, q.rings, q.segments, q.detail);
     this.sky = new SkySystem(this.sunDir);
+    this.ocean = new OceanSystem(this.sunDir, this.sky.map, q.rings, q.segments, q.detail);
+    this.sky.onReady = () => {
+      this.envMap = this.sky.environment(this.renderer);
+      this.scene.environment = this.envMap.texture;
+      this.scene.environmentIntensity = 1.05;
+      this.under.setEnvironment(this.envMap.texture);
+    };
     this.boat = new BoatController(save.boat.x, save.boat.z, save.boat.heading);
     this.view = new CameraController(this.camera, canvas);
     this.fishView = new FishingView(this.boat.group);
 
     this.fill.position.set(0.4, 0.5, 1);
     const sc = this.sun.shadow.camera;
-    sc.left = sc.bottom = -8;
-    sc.right = sc.top = 8;
-    this.sun.shadow.bias = -0.0005;
-    this.sun.shadow.normalBias = 0.03;
+    sc.left = sc.bottom = -10;
+    sc.right = sc.top = 10;
+    sc.near = 8;
+    sc.far = 55;
+    this.sun.shadow.bias = -0.0003;
+    this.sun.shadow.normalBias = 0.045;
+    this.sun.shadow.intensity = 0.74; // bayangan tidak pekat
     this.scene.add(
       this.sky.mesh, this.ocean.mesh, this.boat.group, this.sun, this.sun.target,
-      new THREE.HemisphereLight('#cfe4ff', '#6a5848', 2.2),
+      this.ambient,
       this.fishView.group,
       this.fill,
     );
@@ -105,6 +123,12 @@ export class GameScene {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
+    this.post?.dispose();
+    this.post = q.post ? new PostFX(q.post, q.ao) : null;
+    this.mirror?.dispose();
+    this.mirror = q.mirror ? new WaterMirror() : null;
+    if (!this.mirror) this.ocean.setMirror(null, 1, 1);
+    for (const light of [this.sun, this.fill, this.ambient]) light.layers.enable(MIRROR_LAYER);
     // material perlu dikompilasi ulang saat bayangan berubah
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh) (o.material as THREE.Material).needsUpdate = true;
@@ -185,6 +209,9 @@ export class GameScene {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.under.resize(w, h);
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.post?.setSize(size.x, size.y);
+    this.mirror?.setSize(QUALITY[this.quality].mirror, w / h);
   };
 
   private persist = () => {
@@ -229,13 +256,13 @@ export class GameScene {
     this.ocean.update(this.time, x, z, heading, speed);
     this.sky.update(this.time, this.camera.position, this.gyro.x * 0.006);
     this.sun.target.position.copy(this.boat.position);
-    this.sun.position.copy(this.boat.position).addScaledVector(this.sunDir, 30);
+    this.sun.position.copy(this.boat.position).addScaledVector(this.lightDir, 30);
     const creature = this.fishView.creature;
     if (creature && this.fishing.phase === 'fight' && this.fishView.shot(this.fishing) === 'under') {
       this.under.update(this.paused ? 0 : dt, this.time, creature, this.fishing.surging, this.fishing.tension, this.gyro);
       this.under.render(this.renderer);
     } else {
-      this.renderer.render(this.scene, this.camera);
+      this.renderSurface();
     }
 
     this.frames++;
@@ -248,6 +275,19 @@ export class GameScene {
       this.onTelemetry({ x, z, heading, speed, fps: this.fps });
     }
   };
+
+  private renderSurface(): void {
+    if (this.mirror) {
+      // model dimuat belakangan, jadi lapisan pantulan dipasang tiap frame
+      this.boat.group.traverse((o) => o.layers.enable(MIRROR_LAYER));
+      this.fishView.group.traverse((o) => { if (o instanceof THREE.Mesh) o.layers.enable(MIRROR_LAYER); });
+      this.mirror.render(this.renderer, this.scene, this.camera);
+      const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+      this.ocean.setMirror(this.mirror.target.texture, size.x, size.y);
+    }
+    if (this.post) this.post.render(this.renderer, this.scene, this.camera, this.view.focus, this.fishView.depthOfField(this.fishing));
+    else this.renderer.render(this.scene, this.camera);
+  }
 
   private adaptResolution(): void {
     const next = this.fps < 32 ? Math.max(0.6, this.scale - 0.1) : this.fps > 55 ? Math.min(1, this.scale + 0.05) : this.scale;
@@ -265,6 +305,9 @@ export class GameScene {
     this.view.dispose();
     this.gyro.dispose();
     this.under.dispose();
+    this.post?.dispose();
+    this.mirror?.dispose();
+    this.envMap?.dispose();
     this.ocean.dispose();
     this.sky.dispose();
     this.fishView.dispose();

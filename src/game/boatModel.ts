@@ -29,7 +29,7 @@ function deckBed(): THREE.Group {
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  const bed = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.42, 1.9), new THREE.MeshStandardMaterial({ map, roughness: 0.55 }));
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.42, 1.9), new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.2, roughness: 0.72 }));
   bed.position.set(0, BED_Y - 0.21, -4.15);
   bed.receiveShadow = bed.castShadow = true;
   const group = new THREE.Group();
@@ -40,13 +40,26 @@ function deckBed(): THREE.Group {
 export function createBoat(): THREE.Group {
   const boat = new THREE.Group();
   boat.add(deckBed());
+  // tambalan lantai: model kapal berlubang kecil di depan lantai papan
+  const patch = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.5, 0.6).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: '#8b909c', roughness: 0.85 }),
+  );
+  patch.position.set(0, 1.502, -5.17);
+  patch.rotation.x = 0.213; // mengikuti kemiringan dek
+  patch.receiveShadow = true;
+  boat.add(patch);
   new GLTFLoader().load(
     './models/boat.glb',
     (gltf) => {
       gltf.scene.scale.setScalar(BOAT_LENGTH);
       gltf.scene.position.y = LIFT;
       gltf.scene.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
+        if (!(o instanceof THREE.Mesh)) return;
+        o.castShadow = o.receiveShadow = true;
+        const m = o.material as THREE.MeshStandardMaterial;
+        if (m.map) m.map.anisotropy = 8;
+        m.normalScale.set(0.45, 0.45); // detail halus, tidak berbintik
       });
       boat.add(gltf.scene);
     },

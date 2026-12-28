@@ -43,6 +43,9 @@ export class CreatureModel {
           if (o instanceof THREE.Mesh) {
             o.castShadow = true;
             o.frustumCulled = false; // tulang menggeser vertex keluar kotak awal
+            const m = o.material as THREE.MeshStandardMaterial;
+            if (m.map) m.map.anisotropy = 4;
+            o.receiveShadow = true;
           }
         });
         this.animate = rigAnimator(scene, this.isMermaid);

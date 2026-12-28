@@ -7,6 +7,12 @@ uniform vec3 uZenith;
 uniform vec4 uBoat;      // x, z, heading, kecepatan
 uniform vec4 uRipple;    // x, z, umur (detik), kekuatan
 uniform int uDetail;     // jumlah oktaf normal map prosedural
+uniform sampler2D uSky;
+uniform float uSunAz;
+uniform float uSunU;
+uniform sampler2D uMirror;
+uniform float uMirrorOn;
+uniform vec2 uRes;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 varying float vCrest;
@@ -43,9 +49,22 @@ float hullHalfWidth(float z) {
 
 vec3 sky(vec3 r) {
   float y = max(r.y, 0.0);
-  vec3 col = mix(uHorizon, uZenith, pow(y, 0.5));
+  float az = atan(r.x, -r.z);
+  float v = asin(clamp(y, 0.0, 1.0)) / 0.40;
+  // pantulan gambar langit yang sama: awan dan pulau ikut terlihat di air
+  vec3 col = texture2D(uSky, vec2(fract(uSunU + (az - uSunAz) / 6.2831853), clamp(v, 0.01, 0.99))).rgb;
+  col = mix(col, uZenith * 0.85, smoothstep(0.75, 1.7, v));
   float s = max(dot(r, uSunDir), 0.0);
   return col + vec3(1.0, 0.92, 0.75) * (pow(s, 40.0) * 0.3);
+}
+
+// lebar lambung di suatu titik dunia; >0 bila titik berada di bawah jejak kapal
+float underHull(vec2 p, float grow) {
+  vec2 rel = p - uBoat.xy;
+  float cs = cos(uBoat.z), sn = sin(uBoat.z);
+  vec2 local = vec2(cs * rel.x - sn * rel.y, sn * rel.x + cs * rel.y);
+  float w = hullHalfWidth(local.y);
+  return w > 0.0 ? 1.0 - smoothstep(w - 0.2, w + grow, abs(local.x)) : 0.0;
 }
 
 void main() {
@@ -80,14 +99,35 @@ void main() {
   float ndv = max(dot(n, v), 0.0);
   float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
 
-  vec3 reflected = sky(reflect(-v, n));
+  vec3 rr = reflect(-v, n);
+  rr.y = abs(rr.y);
+  vec3 reflected = sky(rr);
+  if (uMirrorOn > 0.5) {
+    // pantulan kapal, terdistorsi oleh gelombang
+    vec2 suv = gl_FragCoord.xy / uRes;
+    vec4 m = texture2D(uMirror, vec2(suv.x, 1.0 - suv.y) + n.xz * vec2(0.05, 0.09));
+    reflected = mix(reflected, m.rgb, m.a * 0.9);
+    fresnel = max(fresnel, m.a * 0.22);
+  }
   // Warna badan air: makin curam pandangan dan makin tinggi puncak, makin toska
   float scatter = clamp(0.35 + vCrest * 0.55, 0.0, 1.0) * (0.35 + 0.65 * max(dot(v.xz, -uSunDir.xz), 0.0));
   vec3 body = mix(uDeep, uShallow, clamp(scatter + ndv * 0.18, 0.0, 1.0));
+  // kedalaman tidak merata: petak laut dalam dan dangkal yang bergerak pelan
+  float patchy = noise(vWorld.xz * 0.017 + uTime * 0.008) * 0.65 + noise(vWorld.xz * 0.055 - uTime * 0.014) * 0.35;
+  body *= 0.68 + patchy * 0.6;
+  // hamburan cahaya di punggung gelombang yang menghadap matahari
+  body += vec3(0.0, 0.16, 0.14) * pow(max(dot(v.xz, -normalize(uSunDir.xz)), 0.0), 3.0) * smoothstep(0.1, 0.9, vCrest);
+  // bayangan awan
+  float cloud = smoothstep(0.52, 0.8, noise(vWorld.xz * 0.011 + vec2(uTime * 0.018, 3.0)));
+  body *= 1.0 - cloud * 0.28;
+  // bayangan kapal di air (searah matahari) dan gelap di tepi lambung
+  float shade = max(underHull(vWorld.xz + uSunDir.xz * 3.2, 1.6) * 0.55, underHull(vWorld.xz, 0.9) * 0.45);
+  body *= 1.0 - shade;
+  reflected *= 1.0 - shade * 0.35;
   vec3 col = mix(body, reflected, fresnel);
 
   vec3 hv = normalize(uSunDir + v);
-  col += vec3(1.0, 0.95, 0.82) * (pow(max(dot(n, hv), 0.0), 320.0) * 6.0 + pow(max(dot(n, hv), 0.0), 60.0) * 0.22);
+  col += vec3(1.0, 0.95, 0.82) * (pow(max(dot(n, hv), 0.0), 320.0) * 6.0 + pow(max(dot(n, hv), 0.0), 60.0) * 0.22) * (1.0 - shade * 1.6) * (1.0 - cloud * 0.5);
 
   // Buih di puncak gelombang, tepi lambung, dan jejak buritan
   float fn = noise(vWorld.xz * 3.5 + uTime * 0.4) * noise(vWorld.xz * 9.0 - uTime * 0.7);

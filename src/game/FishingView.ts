@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Creature } from '../data/creatures';
 import { BED_Y, DECK_Y, disposeGroup } from './boatModel';
+import { contactShadow } from './contactShadow';
 import { CreatureModel, preloadCreatures } from './creatureModel';
 import { createFisherman, HAND } from './fisherman';
 import { CAST_TIME, type FishingSystem } from './FishingSystem';
@@ -32,12 +33,16 @@ export class FishingView {
   private tip = new THREE.Vector3();
   private spot = new THREE.Vector3();
   private model: CreatureModel | null = null;
+  private catchShadow = contactShadow(2.9, 1.1, 0.6); // di lantai papan, di bawah tangkapan
   private bend = -1;
 
   constructor(private boat: THREE.Group) {
     this.fisherman.position.copy(STAND);
     this.rod = new THREE.Mesh(new THREE.BufferGeometry(), this.rodMat);
-    boat.add(this.fisherman, this.rod);
+    this.fisherman.add(contactShadow(1, 1, 0.65));
+    this.catchShadow.position.set(BED.x, BED.y + 0.012, BED.z);
+    this.catchShadow.visible = false;
+    boat.add(this.fisherman, this.rod, this.catchShadow);
     this.setBend(0);
     preloadCreatures();
 
@@ -91,6 +96,12 @@ export class FishingView {
     this.model!.group.scale.setScalar(this.model!.length); // adegan bawah laut boleh membesarkannya
     const size = this.model!.length;
     this.splash.emit(this.spot, Math.round(160 + size * 220), 1 + size, 4 + size * 1.6);
+  }
+
+  /** Latar dikaburkan halus hanya saat cut scene memperlihatkan tangkapan. */
+  depthOfField(f: FishingSystem): number {
+    if (f.phase !== 'caught' || !this.model) return 0;
+    return THREE.MathUtils.smoothstep(f.t, BREACH_END + 0.8, FLY_END + 0.6) * (1 - 0.7 * THREE.MathUtils.smoothstep(f.t, 11, this.cineLength()));
   }
 
   clearCreature(): void {
@@ -183,6 +194,8 @@ export class FishingView {
 
   update(dt: number, time: number, f: FishingSystem): void {
     const fishing = f.phase !== 'idle';
+    this.catchShadow.visible = !!this.model && f.phase === 'caught' && !this.lifted && f.t > FLY_END - 0.2;
+    this.catchShadow.scale.setScalar(this.model ? this.model.length / 2.4 : 1);
     this.setBend(f.phase === 'fight' ? Math.min(f.tension / 100, 1) : 0);
     this.boat.updateWorldMatrix(true, false);
     const tip = this.boat.localToWorld(this.tip.clone());

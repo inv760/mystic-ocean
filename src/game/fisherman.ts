@@ -38,6 +38,8 @@ export function createFisherman(): THREE.Group {
         if (o instanceof THREE.Mesh) {
           o.castShadow = o.receiveShadow = true;
           o.frustumCulled = false;
+          const m = o.material as THREE.MeshStandardMaterial;
+          if (m.map) m.map.anisotropy = 4;
         }
       });
       apply();

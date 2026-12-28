@@ -80,6 +80,7 @@ const BUBBLE_FRAG = `void main() {
 // kabur gerak: piksel diambil berulang ke arah gerak, makin jauh makin samar (jejak di belakang)
 const BLUR_FRAG = `uniform sampler2D uLayer;
 uniform vec2 uDir;
+uniform float uTime;
 varying vec2 vUv;
 void main() {
   vec4 sum = vec4(0.0);
@@ -94,6 +95,11 @@ void main() {
   vec4 c = mix(sum / total, texture2D(uLayer, vUv), 0.48);
   if (c.a < 0.003) discard;
   gl_FragColor = vec4(c.rgb / c.a, 1.0);
+  // garis cahaya kaustik menari di badan, lebih kuat di dekat permukaan
+  vec2 p = vUv * vec2(22.0, 12.0);
+  float w = sin(p.x + uTime * 1.7 + sin(p.y * 1.3 + uTime)) + sin(p.y * 1.6 - uTime * 2.1 + sin(p.x * 0.9 - uTime * 1.2));
+  float caustic = pow(1.0 - abs(w) * 0.5, 6.0);
+  gl_FragColor.rgb *= 1.0 + vec3(0.35, 0.75, 0.85) * caustic * (0.25 + vUv.y * 0.75);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   gl_FragColor = vec4(gl_FragColor.rgb * c.a, c.a);
@@ -111,12 +117,13 @@ export class UnderwaterScene {
   private bubbles: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private line: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   private burst = 0;
+  private snow: THREE.Points; // partikel halus melayang
   private back = new THREE.Scene(); // latar, sinar, gelembung, senar (selalu tajam)
   private fx = new THREE.Scene();   // lapisan tangkapan yang dikaburkan
   private layer = new THREE.WebGLRenderTarget(1280, 576, { type: THREE.HalfFloatType, samples: 4 });
   private blur = new THREE.ShaderMaterial({
     vertexShader: QUAD_VERT, fragmentShader: BLUR_FRAG, depthTest: false, depthWrite: false,
-    uniforms: { uLayer: { value: null as THREE.Texture | null }, uDir: { value: new THREE.Vector2() } },
+    uniforms: { uLayer: { value: null as THREE.Texture | null }, uDir: { value: new THREE.Vector2() }, uTime: { value: 0 } },
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
   private at = new THREE.Vector3();
@@ -159,6 +166,13 @@ export class UnderwaterScene {
     }));
     this.bubbles.frustumCulled = false;
 
+    const dust = new Float32Array(700 * 3);
+    for (let i = 0; i < 700; i++) dust.set([(Math.random() - 0.5) * 18, (Math.random() - 0.5) * 10, (Math.random() - 0.75) * 10], i * 3);
+    this.snow = new THREE.Points(
+      new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(dust, 3)),
+      new THREE.PointsMaterial({ color: '#d6f4ff', size: 0.022, transparent: true, opacity: 0.5, depthWrite: false }));
+    this.snow.frustumCulled = false;
+
     this.line = new THREE.Line(
       new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(16 * 3), 3)),
       new THREE.LineBasicMaterial({ color: '#e8f8ff', transparent: true, opacity: 0.75 }));
@@ -171,13 +185,18 @@ export class UnderwaterScene {
     sun.position.set(-2, 6, 3);
     const rim = new THREE.DirectionalLight('#48c8ff', 1.4);
     rim.position.set(4, 1, -3);
-    this.back.add(this.bubbles, this.line);
+    this.back.add(this.bubbles, this.line, this.snow);
     this.scene.add(sun, rim, new THREE.HemisphereLight('#aee6ff', '#1c5566', 2.2));
     this.blur.uniforms.uLayer.value = this.layer.texture;
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blur);
     screen.frustumCulled = false;
     this.fx.add(screen);
-    this.scene.fog = new THREE.Fog('#1178b8', 9, 30);
+    this.scene.fog = new THREE.Fog('#1178b8', 3.5, 24);
+  }
+
+  setEnvironment(map: THREE.Texture): void {
+    this.scene.environment = map;
+    this.scene.environmentIntensity = 0.35;
   }
 
   resize(width: number, height: number): void {
@@ -192,6 +211,9 @@ export class UnderwaterScene {
   /** Gerakkan tangkapan berenang melawan tarikan senar. */
   update(dt: number, time: number, model: CreatureModel, surging: boolean, tension: number, gyro: GyroSystem): void {
     this.uniforms.uTime.value = time;
+    this.blur.uniforms.uTime.value = time;
+    this.snow.rotation.y = Math.sin(time * 0.07) * 0.25;
+    this.snow.position.y = Math.sin(time * 0.21) * 0.25;
     this.uniforms.uTilt.value.set(gyro.x, -gyro.y);
     const len = model.length;
     const g = model.group;

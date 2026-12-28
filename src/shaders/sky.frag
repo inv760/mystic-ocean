@@ -6,6 +6,7 @@ uniform float uShift;   // paralaks tambahan dari gyro
 uniform vec3 uSunDir;
 uniform vec3 uHorizon;
 uniform vec3 uZenith;
+uniform float uEnv;      // 1 saat dipakai sebagai peta lingkungan
 varying vec3 vDir;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -40,6 +41,7 @@ void main() {
   col = mix(col, uZenith, smoothstep(0.82, 1.6, v));
   col = mix(uHorizon, col, smoothstep(-0.015, 0.012, v));
 
+  col = mix(col, vec3(0.035, 0.12, 0.19), uEnv * smoothstep(0.02, -0.25, r.y)); // pantulan dari bawah: laut
   float s = max(dot(r, uSunDir), 0.0);
   float pulse = 0.88 + 0.12 * sin(uTime * 0.9);
   float a = atan(r.y - uSunDir.y, az - uSunAz);
