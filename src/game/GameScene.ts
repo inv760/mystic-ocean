@@ -12,6 +12,7 @@ import { GyroSystem } from './GyroSystem';
 import { PostFX } from './PostFX';
 import { MIRROR_LAYER, WaterMirror } from './WaterMirror';
 import { UnderwaterScene } from './UnderwaterScene';
+import { AquariumScene } from './AquariumScene';
 import type { HapticSystem } from './HapticSystem';
 import type { AudioSystem } from './AudioSystem';
 import type { Bait, Creature } from '../data/creatures';
@@ -59,6 +60,7 @@ export class GameScene {
   private gyro = new GyroSystem();
   private under = new UnderwaterScene();
   private landed = true;
+  private aquarium!: AquariumScene;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -86,13 +88,20 @@ export class GameScene {
     };
     this.boat = new BoatController(save.boat.x, save.boat.z, save.boat.heading);
     this.view = new CameraController(this.camera, canvas);
+    this.aquarium = new AquariumScene(canvas);
     this.fishView = new FishingView(this.boat.group);
     this.fishView.onLunge = () => {
       this.haptic.play('surge');
-      this.audio.event('attack', false, false);
+      const weight = this.fishing.hooked?.weight ?? 1;
+      this.audio.flop(weight);
+      if (weight >= 100) this.audio.event('attack', false, false);
     };
 
     this.fill.position.set(0.4, 0.5, 1);
+    canvas.addEventListener('pointerdown', this.turnStart);
+    canvas.addEventListener('pointermove', this.turnMove);
+    canvas.addEventListener('pointerup', this.turnEnd);
+    canvas.addEventListener('pointercancel', this.turnEnd);
     const sc = this.sun.shadow.camera;
     sc.left = sc.bottom = -10;
     sc.right = sc.top = 10;
@@ -160,6 +169,7 @@ export class GameScene {
   finishCatch(): void {
     this.fishing.finish();
     this.fishView.clearCreature();
+    this.view.reset(); // geseran saat memutar tangkapan tidak ikut memutar kamera
     this.publish();
   }
 
@@ -190,17 +200,39 @@ export class GameScene {
     else if (e === 'bite') { view.onSplash(false); this.ripple(1); this.haptic.play('bite'); }
     else if (e === 'hooked') {
       const h = this.fishing.hooked!;
-      view.onHooked(h.creature, h.length);
+      view.onHooked(h.creature, h.length, h.weight);
       this.haptic.play('surge');
     }
     else if (e === 'surge' || e === 'attack' || e === 'strain') this.haptic.play(e);
     else if (e === 'caught' && c) {
-      view.onCaught(c, this.fishing.result!.length);
+      const r = this.fishing.result!;
+      view.onCaught(c, r.length, r.weight);
+      this.audio.water(r.weight);
       this.landed = false;
       this.ripple(2);
       this.haptic.play(c.rarity === 'Legendaris' || c.rarity === 'Mitos' ? 'legendary' : 'caught');
     }
   }
+
+  /** Tampilkan satu tangkapan di aquarium; null = kembali ke laut. */
+  showAquarium(creature: Creature | null): void {
+    this.aquarium.show(creature);
+    if (creature) {
+      this.aquarium.scene.environment = this.envMap?.texture ?? null;
+      this.aquarium.scene.environmentIntensity = 0.7;
+      this.audio.water(3, 0.7);
+    }
+  }
+
+  private dragX: number | null = null;
+  private turnStart = (e: PointerEvent) => { this.dragX = e.clientX; };
+  private turnEnd = () => { this.dragX = null; };
+  private turnMove = (e: PointerEvent) => {
+    if (this.dragX === null || this.paused || this.fishing.phase !== 'caught') return;
+    // geser selebar layar = sekitar satu setengah putaran
+    this.fishView.turn((e.clientX - this.dragX) / window.innerWidth * Math.PI * 3);
+    this.dragX = e.clientX;
+  };
 
   resetCamera(): void {
     this.view.reset();
@@ -213,6 +245,7 @@ export class GameScene {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.under.resize(w, h);
+    this.aquarium.resize(w, h);
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.post?.setSize(size.x, size.y);
     this.mirror?.setSize(QUALITY[this.quality].mirror, w / h);
@@ -239,7 +272,7 @@ export class GameScene {
       // suara mendarat di kapal
       if (!this.landed && this.fishing.phase === 'caught' && this.fishing.t > 4.5) {
         this.landed = true;
-        this.audio.splash(0.5);
+        this.audio.water(this.fishing.result!.weight, 0.9);
         this.haptic.play('surge');
       }
       this.rippleAge += dt;
@@ -248,6 +281,14 @@ export class GameScene {
         this.saveClock = 0;
         this.persist();
       }
+    }
+    const fighting = this.fishing.phase === 'fight';
+    this.audio.setMode(this.aquarium.active ? 'tank' : this.paused ? 'surface' : fighting ? 'fight'
+      : this.fishing.phase === 'caught' && this.fishView.wet ? 'wet' : 'surface');
+    if (this.aquarium.active) {
+      this.aquarium.update(dt);
+      this.renderer.render(this.aquarium.scene, this.aquarium.camera);
+      return;
     }
     const { x, z, heading, speed } = this.boat;
     this.view.update(dt, this.boat.position, heading, this.fishView.cameraPose(this.fishing), this.gyro);
@@ -320,8 +361,13 @@ export class GameScene {
     window.removeEventListener('resize', this.resize);
     document.removeEventListener('visibilitychange', this.persist);
     this.view.dispose();
+    this.canvas.removeEventListener('pointerdown', this.turnStart);
+    this.canvas.removeEventListener('pointermove', this.turnMove);
+    this.canvas.removeEventListener('pointerup', this.turnEnd);
+    this.canvas.removeEventListener('pointercancel', this.turnEnd);
     this.gyro.dispose();
     this.under.dispose();
+    this.aquarium.dispose();
     this.post?.dispose();
     this.mirror?.dispose();
     this.envMap?.dispose();

@@ -76,6 +76,11 @@ export class SplashSystem {
     }
   }
 
+  /** Satu tetes air jatuh dari kulit. */
+  drip(x: number, y: number, z: number, big: boolean): void {
+    (big ? this.blobs : this.drops).add(x, y, z, (Math.random() - 0.5) * 0.15, -Math.random() * 0.8, (Math.random() - 0.5) * 0.15, 1.1);
+  }
+
   update(dt: number): void {
     this.drops.update(dt);
     this.blobs.update(dt);

@@ -22,6 +22,7 @@ export default function FishingPanel({ state, bait, onBait, onCast, onReel, onCa
       return (
         <div className="cine">
           <i /><i />
+          {result.creature.category !== 'mermaid' && <span className="turn-hint">⟲ Geser layar untuk memutar ⟳</span>}
           <button className="pill skip" onClick={onSkip}>Lewati ▸▸</button>
         </div>
       );
@@ -32,6 +33,7 @@ export default function FishingPanel({ state, bait, onBait, onCast, onReel, onCa
         <b>{c.name}</b>
         <div>Panjang {result.length} m · Berat {result.weight} kg</div>
         <p className="lore">“{LORE[c.id]}”</p>
+        {c.category !== 'mermaid' && <small>⟲ Geser layar untuk memutar</small>}
         <button className="primary" onClick={() => onResolve(true)}>Simpan ke Koleksi</button>
         <button onClick={() => onResolve(false)}>Lepaskan (EXP x2)</button>
       </div>

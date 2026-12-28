@@ -262,7 +262,10 @@ export class UnderwaterScene {
     const big = Math.max(len, 1.1); // ikan kecil sedikit dibesarkan agar terlihat
     g.scale.setScalar(big);
 
-    const dist = 2 + big * 1.25;
+    const dist = 2.3 + big * 0.95; // yang panjang tampak lebih besar di layar
+    const fog = this.scene.fog as THREE.Fog;
+    fog.near = Math.max(3.5, dist * 0.9);
+    fog.far = fog.near + 16;
     const halfH = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * dist;
     const halfW = halfH * this.camera.aspect;
 

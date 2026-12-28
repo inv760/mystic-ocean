@@ -59,18 +59,24 @@ export class CreatureModel {
   readonly mouth = new THREE.Vector3(0, 0, -0.5);
   private animate: (time: number, strength: number, pose: Pose) => void = () => undefined;
   private disposed = false;
+  private loaded: GLTF | null = null;
   readonly category: Creature['category'];
 
-  constructor(creature: Creature, readonly length: number) {
+  /** own: salinan sendiri (untuk aquarium), tidak berbagi dengan cache adegan memancing. */
+  constructor(creature: Creature, readonly length: number, private own = false) {
     this.isMermaid = creature.category === 'mermaid' || creature.model === 'siren_abyss'; // berbadan tegak
     this.halfHeight = this.isMermaid ? 0.1 : 0.14;
     this.group.scale.setScalar(length);
     this.category = creature.category;
     const fixed = MOUTH[creature.model!];
     if (fixed) this.mouth.set(...fixed);
-    load(creature.model!)
+    (own ? new GLTFLoader().loadAsync(`./models/${creature.model}.glb`) : load(creature.model!))
       .then((gltf) => {
-        if (this.disposed) return;
+        if (this.disposed) {
+          if (own) free(gltf);
+          return;
+        }
+        this.loaded = gltf;
         const scene = gltf.scene; // hanya satu tangkapan tampil, tidak perlu disalin
         scene.traverse((o) => {
           if (o instanceof THREE.Mesh) {
@@ -120,5 +126,6 @@ export class CreatureModel {
     this.disposed = true;
     this.group.removeFromParent();
     this.group.clear(); // model GLB tetap di cache
+    if (this.own && this.loaded) free(this.loaded);
   }
 }

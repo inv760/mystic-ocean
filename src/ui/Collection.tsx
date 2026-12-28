@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { CREATURES } from '../data/creatures';
-import { LAST_PAGE, LORE, SECRET_AT } from '../data/lore';
+import { CREATURES, type Creature } from '../data/creatures';
+import { LAST_PAGE, SECRET_AT } from '../data/lore';
 import type { SaveData } from '../storage/saveSystem';
 
-export default function Collection({ catches, onClose }: { catches: SaveData['catches']; onClose: () => void }) {
+interface Props { catches: SaveData['catches']; onClose: () => void; onView: (c: Creature) => void }
+
+export default function Collection({ catches, onClose, onView }: Props) {
   const [page, setPage] = useState(false);
   const found = CREATURES.filter((c) => catches[c.id]).length;
   const open = found >= SECRET_AT;
@@ -19,13 +21,14 @@ export default function Collection({ catches, onClose }: { catches: SaveData['ca
         {CREATURES.map((c) => {
           const got = catches[c.id];
           return (
-            <div key={c.id} className="card">
-              <div className="dot" style={{ background: got ? c.color : '#000' }}>{got ? '' : '?'}</div>
+            <button key={c.id} className="card" disabled={!got} onClick={() => onView(c)}>
+              <img className={got ? '' : 'unknown'} style={{ borderColor: got ? c.color : 'transparent' }}
+                src={`./img/thumbs/${c.model}.webp`} alt={got ? c.name : 'belum ditemukan'} loading="lazy" />
               <b>{got ? c.name : '???'}</b>
               <div>{c.rarity} · {c.habitat}</div>
               <div>{got ? `${got.count}x · terberat ${got.best} kg` : 'Belum ditemukan'}</div>
-              {got && <p className="lore">“{LORE[c.id]}”</p>}
-            </div>
+              {got && <div className="see">Lihat di aquarium ▸</div>}
+            </button>
           );
         })}
       </div>

@@ -1,5 +1,11 @@
-// Semua suara disintesis dengan Web Audio (tanpa file). Diaktifkan setelah sentuhan pertama.
+// Suara: sebagian disintesis Web Audio, sebagian berkas di public/audio. Aktif setelah sentuhan pertama.
 import type { FishEvent } from './FishingSystem';
+
+const FILES = ['melawan', 'dalam_air', 'tetes', 'cebur_besar', 'cebur_sedang', 'cebur_kecil',
+  'kibas1', 'kibas2', 'kibas3', 'kibas4', 'kibas5', 'kibas6'];
+
+/** surface: biasa, fight: melawan di dalam air, wet: tangkapan basah diangkat, tank: aquarium. */
+export type AudioMode = 'surface' | 'fight' | 'wet' | 'tank';
 
 export class AudioSystem {
   private ctx: AudioContext | null = null;
@@ -10,6 +16,10 @@ export class AudioSystem {
   private timers: number[] = [];
   private lastClick = 0;
   private bar = 0;
+  private ambientMusic!: GainNode;
+  private samples = new Map<string, AudioBuffer>();
+  private loops = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>();
+  private mode: AudioMode = 'surface';
 
   constructor(private musicVol: number, private sfxVol: number) {}
 
@@ -43,11 +53,92 @@ export class AudioSystem {
     this.bed(420, 'lowpass', 0.22, 0.13, 0.16); // ombak besar
     this.bed(1500, 'bandpass', 0.035, 0.21, 0.03); // buih
     this.bed(650, 'bandpass', 0.045, 0.07, 0.04); // angin
+    this.ambientMusic = ctx.createGain();
+    this.ambientMusic.connect(this.music);
+    void this.load();
     this.chords();
     this.timers.push(window.setInterval(() => this.chords(), 6000));
     this.timers.push(window.setInterval(() => Math.random() < 0.3 && this.moan(), 5000));
     this.timers.push(window.setInterval(() => Math.random() < 0.35 && this.creak(), 3700));
     document.addEventListener('visibilitychange', this.visibility);
+  }
+
+  private async load(): Promise<void> {
+    await Promise.all(FILES.map(async (name) => {
+      try {
+        const data = await (await fetch(`./audio/${name}.mp3`)).arrayBuffer();
+        const buffer = await this.ctx?.decodeAudioData(data);
+        if (buffer) this.samples.set(name, buffer);
+      } catch {
+        // berkas gagal dimuat: game tetap berjalan tanpa suara itu
+      }
+    }));
+    this.apply(); // mode mungkin sudah berganti saat memuat
+  }
+
+  private play(name: string, level: number, rate = 1): void {
+    const ctx = this.ctx, buffer = this.samples.get(name);
+    if (!ctx || !buffer) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = rate * (0.93 + Math.random() * 0.14); // tidak terdengar berulang
+    const gain = ctx.createGain();
+    gain.gain.value = level;
+    src.connect(gain).connect(this.sfx);
+    src.start();
+  }
+
+  private loop(name: string, level: number, to: AudioNode): void {
+    const ctx = this.ctx!;
+    let l = this.loops.get(name);
+    if (level > 0 && !l) {
+      const buffer = this.samples.get(name);
+      if (!buffer) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0.0001;
+      src.connect(gain).connect(to);
+      src.start();
+      this.loops.set(name, (l = { src, gain }));
+    }
+    if (!l) return;
+    l.gain.gain.cancelScheduledValues(ctx.currentTime);
+    l.gain.gain.setTargetAtTime(level, ctx.currentTime, 0.25);
+    if (level === 0) {
+      l.src.stop(ctx.currentTime + 1.5);
+      this.loops.delete(name);
+    }
+  }
+
+  setMode(mode: AudioMode): void {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.apply();
+  }
+
+  private apply(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const m = this.mode;
+    this.loop('melawan', m === 'fight' ? 0.85 : 0, this.music);
+    this.loop('dalam_air', m === 'fight' ? 0.55 : m === 'tank' ? 0.25 : 0, this.sfx);
+    this.loop('tetes', m === 'wet' ? 0.7 : 0, this.sfx);
+    // akor latar mengalah saat musik melawan berputar
+    this.ambientMusic.gain.setTargetAtTime(m === 'fight' ? 0.05 : 1, ctx.currentTime, 0.2);
+  }
+
+  /** Cipratan air sesuai berat tangkapan. */
+  water(weight: number, level = 1): void {
+    this.play(weight >= 100 ? 'cebur_besar' : weight >= 10 ? 'cebur_sedang' : 'cebur_kecil', level);
+  }
+
+  /** Kibasan badan basah saat meronta. */
+  flop(weight: number): void {
+    const n = 1 + Math.floor(Math.random() * 6);
+    this.play(`kibas${n}`, 0.9, weight >= 100 ? 0.7 : 1); // yang berat terdengar lebih dalam
+    this.play('cebur_kecil', 0.55, weight >= 100 ? 0.75 : 1.1);
   }
 
   setVolume(music: number, sfx: number): void {
@@ -122,8 +213,8 @@ export class AudioSystem {
   private chords(): void {
     const roots = [[110, 130.8, 155.6], [103.8, 130.8, 155.6], [98, 116.5, 146.8], [110, 116.5, 164.8]]; // minor dan sumbang
     const chord = roots[this.bar++ % roots.length];
-    for (const f of chord) this.tone(f, 6.8, 0.05, { type: 'triangle', attack: 2.2, to: this.music });
-    this.tone(chord[0] / 2, 6.5, 0.08, { attack: 1.5, to: this.music });
+    for (const f of chord) this.tone(f, 6.8, 0.05, { type: 'triangle', attack: 2.2, to: this.ambientMusic });
+    this.tone(chord[0] / 2, 6.5, 0.08, { attack: 1.5, to: this.ambientMusic });
     [2, 0].forEach((n, i) => this.tone(chord[n] * 4, 2.2, 0.018, { delay: 1.5 + i * 2.3, attack: 0.4, to: this.echo }));
   }
 
@@ -159,16 +250,15 @@ export class AudioSystem {
 
   event(e: FishEvent, legendary: boolean, monster: boolean): void {
     if (e === 'cast') this.noise(0.6, 0.18, 500, 3500, { type: 'bandpass', attack: 0.2 });
-    else if (e === 'splash') { this.splash(0.3); this.tone(420, 0.15, 0.25, { slide: 160 }); }
+    else if (e === 'splash') { this.water(2); this.tone(420, 0.15, 0.25, { slide: 160 }); }
     else if (e === 'nibble') this.tone(520, 0.12, 0.2, { slide: 240 });
-    else if (e === 'bite') { this.splash(0.4); this.tone(988, 0.35, 0.22); this.tone(1319, 0.5, 0.2, { delay: 0.12 }); }
-    else if (e === 'hooked' || e === 'surge') this.splash(0.45);
+    else if (e === 'bite') { this.water(2); this.tone(988, 0.35, 0.22); this.tone(1319, 0.5, 0.2, { delay: 0.12 }); }
+    else if (e === 'hooked' || e === 'surge') this.water(30, 0.8);
     else if (e === 'attack') {
       this.tone(95, 1.1, 0.4, { type: 'sawtooth', slide: 42, attack: 0.15 });
       this.noise(1.1, 0.35, 420, 90, { attack: 0.2 });
     } else if (e === 'strain') this.tone(180 + Math.random() * 60, 0.12, 0.09, { type: 'sawtooth', slide: 330 });
     else if (e === 'caught') {
-      this.splash(1);
       this.fanfare(legendary);
       if (monster) this.event('attack', false, false);
     } else if (e === 'lost') this.tone(300, 0.5, 0.18, { type: 'triangle', slide: 110 });
@@ -187,5 +277,7 @@ export class AudioSystem {
     document.removeEventListener('visibilitychange', this.visibility);
     void this.ctx?.close();
     this.ctx = null;
+    this.loops.clear();
+    this.samples.clear();
   }
 }

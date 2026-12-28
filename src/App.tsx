@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { GameScene, type FishingState, type Telemetry } from './game/GameScene';
-import { VALUE, type Bait } from './data/creatures';
+import { CREATURES, VALUE, type Bait, type Creature } from './data/creatures';
+import Aquarium from './ui/Aquarium';
 import Collection from './ui/Collection';
 import FishingPanel from './ui/FishingPanel';
 import { HapticSystem } from './game/HapticSystem';
@@ -24,6 +25,7 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const [error, setError] = useState('');
   const [collection, setCollection] = useState(false);
+  const [viewing, setViewing] = useState<Creature | null>(null);
   const [profile, setProfile] = useState({ coins: save.coins, exp: save.exp, catches: save.catches });
   const [bait, setBait] = useState<Bait>('Cacing');
   const [fishing, setFishing] = useState<FishingState>({ phase: 'idle', tension: 0, progress: 0, surging: false, message: '', result: null, shot: 'surface', cine: false });
@@ -62,6 +64,14 @@ export default function App() {
     game.current?.finishCatch();
   };
 
+  useEffect(() => { game.current?.showAquarium(viewing); }, [viewing]);
+
+  const step = (by: 1 | -1) => {
+    const owned = CREATURES.filter((c) => profile.catches[c.id]);
+    const i = owned.findIndex((c) => c.id === viewing?.id);
+    setViewing(owned[(i + by + owned.length) % owned.length]);
+  };
+
   const start = () => {
     haptic.current.play('confirm');
     audio.current.start();
@@ -78,7 +88,7 @@ export default function App() {
       <canvas ref={canvas} className="game" />
       {error && <div className="overlay"><p>{error}</p></div>}
       {!error && !started && <MainMenu onStart={start} />}
-      {started && !fishing.cine && (
+      {started && !fishing.cine && !viewing && (
         <GameHUD
           data={data}
           paused={paused}
@@ -92,7 +102,7 @@ export default function App() {
           fishing={fishing.phase !== 'idle'}
         />
       )}
-      {started && !paused && (
+      {started && !paused && !viewing && (
         <FishingPanel
           state={fishing}
           bait={bait}
@@ -104,7 +114,8 @@ export default function App() {
           onSkip={() => game.current?.skipCine()}
         />
       )}
-      {collection && <Collection catches={profile.catches} onClose={() => setCollection(false)} />}
+      {collection && !viewing && <Collection catches={profile.catches} onClose={() => setCollection(false)} onView={setViewing} />}
+      {viewing && <Aquarium creature={viewing} info={profile.catches[viewing.id]} onStep={step} onBack={() => setViewing(null)} />}
       {settings && (
         <Settings
           quality={quality}

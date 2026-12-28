@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Creature } from '../data/creatures';
 import { BED_Y, DECK_Y, disposeGroup } from './boatModel';
 import { contactShadow } from './contactShadow';
+import { CRANE_BASE, createCrane } from './crane';
 import { CreatureModel, preloadCreature } from './creatureModel';
 import { createFisherHand } from './fisherHand';
 import { createFisherman, HAND } from './fisherman';
@@ -21,6 +22,19 @@ const VIEW_BIG = new THREE.Vector3(1, 0, 0.3).normalize(); // dari samping, tanp
 // putaran agar sisi terbaik menghadap kamera (bawaan: tampak samping)
 const FACE: Record<string, number> = { penyu_kembar: 1.25, siput_kosmik: 0.2 };
 const LUNGE_EVERY = 1.8; // detik antar amukan
+// badan lebar (sayap, sirip dayung) perlu ruang lebih saat diputar
+const SPREAD: Record<string, number> = { penyu_kembar: 0.8, peri_ubur: 0.9, siput_kosmik: 0.9 };
+const CRANE_KG = 100; // mulai berat ini diangkat dengan derek
+const LONGEST = 6.5; // panjang model terbesar (meter)
+// seberapa besar tangkapan mengisi layar menurut beratnya: [kg, porsi tinggi layar]
+const FILL: [number, number][] = [[0.5, 0.36], [5, 0.48], [30, 0.6], [100, 0.72], [400, 0.84], [1200, 0.95]];
+
+function fillFor(weight: number): number {
+  const i = FILL.findIndex(([kg]) => weight <= kg);
+  if (i <= 0) return FILL[i === 0 ? 0 : FILL.length - 1][1];
+  const [[a, x], [b, y]] = [FILL[i - 1], FILL[i]];
+  return x + (y - x) * Math.log(weight / a) / Math.log(b / a);
+}
 // adegan hasil tangkapan (detik)
 const BREACH_END = 3.4; // lompatan slow motion
 const FLY_END = 4.6;    // melayang ke kapal
@@ -53,6 +67,12 @@ export class FishingView {
   onLunge: () => void = () => undefined;
   private lunges = 0;
   private face = 0;
+  private weight = 1;
+  private spread = 1;
+  private spin = 0; // putaran dari geseran jari
+  private spinSpeed = 0;
+  private turned = false; // sudah diputar pemain: gerak putar otomatis dikurangi
+  private crane = createCrane();
 
   constructor(private boat: THREE.Group) {
     this.fisherman.position.copy(STAND);
@@ -66,7 +86,7 @@ export class FishingView {
     this.leader.add(this.strand, this.hook);
     this.leader.visible = false;
     boat.add(this.fisherman, this.rod, this.catchShadow);
-    this.group.add(this.hand, this.leader);
+    this.group.add(this.hand, this.leader, this.crane.group);
     this.setBend(0);
 
     const geo = new THREE.BufferGeometry().setAttribute(
@@ -107,17 +127,30 @@ export class FishingView {
     this.splash.emit(this.bobberPos, big ? 450 : 50, big ? 2.6 : 0.9, big ? 7 : 2.6);
   }
 
+  /** Geser layar untuk memutar tangkapan yang digantung (radian). */
+  turn(angle: number): boolean {
+    if (!this.lifted || !this.hand.visible && !this.crane.group.visible) return false;
+    this.spin += angle;
+    this.spinSpeed = angle;
+    this.turned = true;
+    return true;
+  }
+
   /** Siapkan model tangkapan sejak kail tersangkut. */
-  onHooked(creature: Creature, length: number): void {
+  onHooked(creature: Creature, length: number, weight: number): void {
     this.clearCreature();
-    this.model = new CreatureModel(creature, Math.min(length, 3.2));
+    this.weight = weight;
+    this.model = new CreatureModel(creature, Math.min(length, creature.category === 'mermaid' ? 3.2 : LONGEST));
     this.face = FACE[creature.model!] ?? 0;
+    this.spread = SPREAD[creature.model!] ?? 1;
     this.lunges = 0;
+    this.spin = this.spinSpeed = 0;
+    this.turned = false;
     this.group.add(this.model.group);
   }
 
-  onCaught(creature: Creature, length: number): void {
-    if (!this.model) this.onHooked(creature, length);
+  onCaught(creature: Creature, length: number, weight: number): void {
+    if (!this.model) this.onHooked(creature, length, weight);
     this.group.add(this.model!.group);
     this.model!.group.scale.setScalar(this.model!.length); // adegan bawah laut boleh membesarkannya
     const size = this.model!.length;
@@ -134,7 +167,7 @@ export class FishingView {
     this.fisherman.position.copy(STAND);
     this.fisherman.rotation.y = 0;
     this.fisherman.visible = true;
-    this.hand.visible = this.leader.visible = false;
+    this.hand.visible = this.leader.visible = this.crane.group.visible = false;
     this.closeLight = null;
     this.model?.dispose();
     this.model = null;
@@ -164,11 +197,20 @@ export class FishingView {
   }
 
   private frameHeight(): number {
-    return this.shownLength() / 0.62;
+    return this.shownLength() / (fillFor(this.weight) * this.spread);
+  }
+
+  private get heavy(): boolean {
+    return this.lifted && this.weight >= CRANE_KG;
+  }
+
+  /** Suara air mengikuti keadaan: tangkapan basah masih menetes. */
+  get wet(): boolean {
+    return !!this.model;
   }
 
   private get big(): boolean {
-    return this.shownLength() > BIG;
+    return this.shownLength() > BIG || this.heavy;
   }
 
   /** Arah dari tangkapan ke kamera close-up (koordinat dunia). */
@@ -220,7 +262,7 @@ export class FishingView {
       const dir = this.viewDir();
       const right = new THREE.Vector3(dir.z, 0, -dir.x);
       const target = this.hookPoint();
-      target.y -= frame * 0.25;
+      target.y -= frame * THREE.MathUtils.clamp(fillFor(this.weight) * 0.5 - 0.07, 0.15, 0.41);
       // setelah cut scene, geser agar tidak tertutup kartu di kanan
       if (done) target.addScaledVector(right, frame * 0.3);
       const distance = frame / (2 * Math.tan(THREE.MathUtils.degToRad(55 / 2))) * (1.08 - e * 0.06);
@@ -332,7 +374,10 @@ export class FishingView {
       const toCamera = Math.atan2(dir.x, dir.z);
       const rage = this.rage(t);
       // kepala ke atas; badan berputar di kail, lalu sesekali menyentak liar
-      const turn = Math.sin(time * 1.3) * 0.4 + Math.sin(time * 13) * rage * 0.75;
+      const auto = this.turned ? 0.2 : 1;
+      this.spinSpeed *= 0.9;
+      this.spin += this.spinSpeed * 0.35; // masih berputar sebentar setelah jari dilepas
+      const turn = this.spin + (Math.sin(time * 1.3) * 0.4 + Math.sin(time * 13) * rage * 0.75) * auto;
       endQ.setFromEuler(model.isMermaid
         ? new THREE.Euler(Math.sin(time * 7) * rage * 0.3, toCamera + turn, 0, 'YXZ')
         : new THREE.Euler(Math.PI / 2 + Math.sin(time * 2.7) * 0.08, toCamera - Math.PI / 2 + this.face + turn, Math.sin(time * 3.4) * 0.1, 'YXZ'));
@@ -350,12 +395,22 @@ export class FishingView {
         if (t < this.cineLength() + 0.5) this.onLunge();
       }
       if (rage > 0.3) this.splash.emit(end, 10, 0.4 + shown * 0.4, 1.5 + shown); // air terlempar dari badan
+      if (t > FLY_END) {
+        for (let i = Math.min(9, 2 + Math.round(shown)); i > 0; i--) {
+          this.splash.drip(end.x + (Math.random() - 0.5) * shown * 0.3, end.y + (Math.random() - 0.6) * shown * 0.8,
+            end.z + (Math.random() - 0.5) * shown * 0.3, Math.random() < 0.12);
+        }
+      }
     } else {
       this.fisherman.position.copy(ASIDE);
       this.fisherman.rotation.y = -Math.PI * 0.72;
       // telentang melintang di lantai papan, wajah ke atas
       end = this.world(BED.x, BED.y + len * 0.075, BED.z);
       endQ.setFromEuler(new THREE.Euler(-Math.PI / 2, yaw + Math.PI / 2, 0, 'YXZ'));
+      if (t > FLY_END + 1.5 && Math.random() < 0.7) {
+        // sisa air masih mengalir dari kulit dan sisik
+        this.splash.drip(end.x + (Math.random() - 0.5) * len * 0.8, end.y + 0.12, end.z + (Math.random() - 0.5) * 0.5, false);
+      }
     }
 
     g.position.lerpVectors(leap, end, k);
@@ -376,11 +431,22 @@ export class FishingView {
   }
 
   private showHand(on: boolean, hook: THREE.Vector3, dir: THREE.Vector3): void {
-    this.hand.visible = this.leader.visible = on;
-    this.fisherman.visible = !on;
+    const heavy = this.heavy;
+    this.hand.visible = this.leader.visible = on && !heavy;
+    this.crane.group.visible = on && heavy;
+    this.fisherman.visible = !on || heavy;
     this.closeLight = on ? dir : null;
     if (!on) return;
     const frame = this.frameHeight();
+    if (heavy) {
+      // nelayan memutar winch di kaki derek
+      this.fisherman.position.set(CRANE_BASE.x + 0.75, STAND.y - 0.1, CRANE_BASE.z + 0.55);
+      const still = this.hookPoint(); // katrol diam; kail ikut tersentak
+      still.y += frame * 0.075;
+      this.crane.set(this.world(CRANE_BASE.x, CRANE_BASE.y, CRANE_BASE.z), still, hook,
+        THREE.MathUtils.clamp(frame * 0.2, 0.6, 1.3));
+      return;
+    }
     const gap = frame * 0.11;
     this.hand.position.set(hook.x, hook.y + gap, hook.z);
     // lengan masuk dari atas, agak miring ke kanan layar
@@ -395,6 +461,7 @@ export class FishingView {
   dispose(): void {
     this.clearCreature();
     this.splash.dispose();
+    this.crane.dispose();
     this.line.geometry.dispose();
     (this.line.material as THREE.Material).dispose();
     disposeGroup(this.bobber);
