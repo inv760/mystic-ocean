@@ -17,7 +17,12 @@ const HARD: Record<Rarity, number> = { Umum: 1, Langka: 1.05, Epik: 1.15, Legend
 export const CAST_TIME = 1.1;
 export const BITE_WINDOW = 1.8;
 
+/** Kemampuan pancing: kecepatan menggulung, kekuatan menahan sentakan, dan keberuntungan. */
+export interface Gear { speed: number; strength: number; luck: number }
+const PLAIN: Gear = { speed: 1, strength: 1, luck: 1 };
+
 export class FishingSystem {
+  private gear = PLAIN;
   phase: Phase = 'idle';
   tension = 0;
   progress = 0;
@@ -46,9 +51,10 @@ export class FishingSystem {
     this.t = 0;
   }
 
-  cast(bait: Bait, known: Record<string, unknown> = {}, place: Place = 'day', target?: string): void {
+  cast(bait: Bait, known: Record<string, unknown> = {}, place: Place = 'day', target?: string, gear: Gear = PLAIN): void {
     if (this.phase !== 'idle') return;
-    this.target = pickCreature(bait, this.rng, this.recent, known, place, target);
+    this.gear = gear;
+    this.target = pickCreature(bait, this.rng, this.recent, known, place, target, gear.luck);
     this.recent = [...this.recent, this.target.id].slice(-4);
     const k = this.rng();
     const lerp = (r: [number, number]) => Math.round((r[0] + (r[1] - r[0]) * k) * 10) / 10;
@@ -115,7 +121,7 @@ export class FishingSystem {
   private fight(dt: number): void {
     const c = this.target!;
     const s = STYLE[c.category];
-    const force = s.force * HARD[c.rarity];
+    const force = (s.force * HARD[c.rarity]) / this.gear.strength;
 
     if (this.surging) {
       this.surgeLeft -= dt;
@@ -141,7 +147,7 @@ export class FishingSystem {
     this.tension = Math.max(0, this.tension);
 
     const safe = this.tension >= 20 && this.tension <= 85;
-    this.progress += (this.reeling ? s.rate * (safe ? 1 : 0.4) : -s.rate * 0.2) * dt;
+    this.progress += (this.reeling ? s.rate * this.gear.speed * (safe ? 1 : 0.4) : -s.rate * 0.2) * dt;
     this.progress = Math.max(0, this.progress);
     this.slack = this.tension < 6 ? this.slack + dt : 0;
 

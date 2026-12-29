@@ -1,4 +1,5 @@
 import type { Bait } from '../data/creatures';
+import { BAITS, baitImage } from '../data/shop';
 import { LORE } from '../data/lore';
 import type { FishingState } from '../game/GameScene';
 
@@ -6,6 +7,8 @@ interface Props {
   state: FishingState;
   bait: Bait;
   onBait: (b: Bait) => void;
+  owned: readonly Bait[];
+  onShop: () => void;
   onCast: () => void;
   onReel: (on: boolean) => void;
   onCancel: () => void;
@@ -13,7 +16,7 @@ interface Props {
   onSkip: () => void;
 }
 
-export default function FishingPanel({ state, bait, onBait, onCast, onReel, onCancel, onResolve, onSkip }: Props) {
+export default function FishingPanel({ state, bait, owned, onShop, onBait, onCast, onReel, onCancel, onResolve, onSkip }: Props) {
   const { phase, tension, progress, surging, message, result, cine, shot } = state;
 
   if (phase === 'caught' && result) {
@@ -47,10 +50,16 @@ export default function FishingPanel({ state, bait, onBait, onCast, onReel, onCa
       <div className="actions">
         {phase === 'idle' ? (
           <>
-            <div className="row">
-              {(['Cacing', 'Udang', 'Mutiara'] as const).map((b) => (
-                <button key={b} className={b === bait ? 'active' : ''} onClick={() => onBait(b)}>{b}</button>
-              ))}
+            <div className="row baits">
+              {BAITS.map((b) => {
+                const has = owned.includes(b.id);
+                return (
+                  <button key={b.id} className={`${b.id === bait ? 'active' : ''} ${has ? '' : 'locked'}`} onClick={() => (has ? onBait(b.id) : onShop())}>
+                    <img src={baitImage(b.id)} alt="" />
+                    {has ? b.id : `🔒 ${b.price}`}
+                  </button>
+                );
+              })}
             </div>
             <button className="orb" onClick={onCast}><span>CAST</span></button>
           </>

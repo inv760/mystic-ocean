@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import vert from '../shaders/ocean.vert?raw';
 import nightFrag from '../shaders/ocean.frag?raw';
 import dayFrag from '../shaders/ocean_day.frag?raw';
+import swampFrag from '../shaders/ocean_swamp.frag?raw';
 import { THEME } from './theme';
 import type { Place } from '../data/creatures';
-import { SUN_U } from './SkySystem';
-import { WAVES } from './waves';
+import { WAVES, setWaveScale } from './waves';
 
 /** Grid polar: rapat di dekat perahu, renggang di cakrawala. */
 function radialGrid(rings: number, segments: number, radius: number): THREE.BufferGeometry {
@@ -53,7 +53,8 @@ export class OceanSystem {
         uDetail: { value: detail },
         uSky: { value: sky },
         uSunAz: { value: Math.atan2(sunDir.x, -sunDir.z) },
-        uSunU: { value: SUN_U },
+        uSunU: { value: THEME.day.sunU },
+        uSkyV: { value: 0.4 },
         uMirror: { value: null },
         uMirrorOn: { value: 0 },
         uRes: { value: new THREE.Vector2(1, 1) },
@@ -64,10 +65,15 @@ export class OceanSystem {
     this.mesh.renderOrder = 1;
   }
 
-  setPlace(place: Place): void {
+  setPlace(place: Place, sky: THREE.Texture): void {
     const t = THEME[place];
     const m = this.mesh.material;
-    m.fragmentShader = place === 'day' ? dayFrag : nightFrag;
+    m.fragmentShader = { day: dayFrag, night: nightFrag, swamp: swampFrag }[place];
+    m.uniforms.uSky.value = sky;
+    m.uniforms.uSunU.value = t.sunU;
+    m.uniforms.uSkyV.value = t.skyV;
+    setWaveScale(t.waves);
+    (m.uniforms.uWaves.value as THREE.Vector4[]).forEach((v, i) => (v.z = WAVES[i][2] * t.waves));
     m.uniforms.uDeep.value.set(t.deep);
     m.uniforms.uShallow.value.set(t.shallow);
     m.uniforms.uHorizon.value.set(t.horizon);

@@ -7,6 +7,8 @@ import Places from './ui/Places';
 import Aquarium from './ui/Aquarium';
 import Collection from './ui/Collection';
 import FishingPanel from './ui/FishingPanel';
+import Shop from './ui/Shop';
+import { BAITS, rodById } from './data/shop';
 import { HapticSystem } from './game/HapticSystem';
 import { AudioSystem } from './game/AudioSystem';
 import { loadSave, writeSave, type Quality } from './storage/saveSystem';
@@ -35,6 +37,8 @@ export default function App() {
   const [viewing, setViewing] = useState<Creature | null>(null);
   const [profile, setProfile] = useState({ coins: save.coins, exp: save.exp, catches: save.catches });
   const [bait, setBait] = useState<Bait>('Cacing');
+  const [gear, setGear] = useState({ rods: save.rods, rod: save.rod, baits: save.baits });
+  const [shop, setShop] = useState(false);
   const [fishing, setFishing] = useState<FishingState>({ phase: 'idle', tension: 0, progress: 0, surging: false, message: '', result: null, shot: 'surface', cine: false });
   const [data, setData] = useState<Telemetry>({ x: save.boat.x, z: save.boat.z, heading: save.boat.heading, speed: 0, fps: 0 });
 
@@ -48,9 +52,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (game.current) game.current.paused = paused || settings || collection || !started;
+    if (game.current) game.current.paused = paused || settings || collection || shop || !started;
     if (game.current?.paused) game.current.reel(false);
-  }, [paused, settings, collection, started]);
+  }, [paused, settings, collection, shop, started]);
 
   const resolveCatch = (keep: boolean) => {
     const r = fishing.result;
@@ -80,6 +84,29 @@ export default function App() {
   };
 
   useEffect(() => { game.current?.showAquarium(viewing); }, [viewing]);
+
+  /** Beli bila belum punya (koin cukup), lalu pakai. */
+  const trade = (price: number, patch: Partial<typeof gear>) => {
+    if (profile.coins < price) return;
+    const next = { ...gear, ...patch };
+    const coins = profile.coins - price;
+    setGear(next);
+    setProfile({ ...profile, coins });
+    writeSave({ ...next, coins });
+    haptic.current.play('confirm');
+  };
+  const pickRod = (id: string) => {
+    const owned = gear.rods.includes(id);
+    trade(owned ? 0 : rodById(id).price, { rod: id, rods: owned ? gear.rods : [...gear.rods, id] });
+    game.current?.setRod(id);
+  };
+  const buyBait = (id: Bait) => {
+    const price = BAITS.find((b) => b.id === id)!.price;
+    if (profile.coins < price) return;
+    trade(price, { baits: [...gear.baits, id] });
+    setBait(id);
+  };
+  const openShop = () => { haptic.current.play('tap'); setShop(true); };
 
   const step = (by: 1 | -1) => {
     const owned = CREATURES.filter((c) => profile.catches[c.id]);
@@ -117,7 +144,7 @@ export default function App() {
       <canvas ref={canvas} className="game" />
       {error && <div className="overlay"><p>{error}</p></div>}
       {!error && screen_ === 'menu' && <MainMenu onPlay={play} onSettings={() => { audio.current.start(); setSettings(true); }} />}
-      {screen_ === 'places' && <Places catches={profile.catches} missions={missions} onPick={choose} onBack={() => setScreen('menu')} />}
+      {screen_ === 'places' && <Places catches={profile.catches} missions={missions} onPick={choose} onBack={() => setScreen('menu')} onShop={openShop} />}
       {started && !fishing.cine && !viewing && !collection && fishing.phase !== 'fight' && <MissionBar place={place} progress={missions[place]} />}
       {notice && <div className="notice">{notice}</div>}
       {started && !fishing.cine && !viewing && (
@@ -134,6 +161,7 @@ export default function App() {
           place={`${PLACES[place].name} · ${PLACES[place].time}`}
           onPlaces={() => { haptic.current.play('tap'); setScreen('places'); }}
           fishing={fishing.phase !== 'idle'}
+          onShop={openShop}
         />
       )}
       {started && !paused && !viewing && (
@@ -141,6 +169,8 @@ export default function App() {
           state={fishing}
           bait={bait}
           onBait={setBait}
+          owned={gear.baits}
+          onShop={openShop}
           onCast={() => { haptic.current.play('tap'); game.current?.cast(bait); }}
           onReel={(on) => game.current?.reel(on)}
           onCancel={() => game.current?.cutLine()}
@@ -148,6 +178,7 @@ export default function App() {
           onSkip={() => game.current?.skipCine()}
         />
       )}
+      {shop && <Shop coins={profile.coins} gear={gear} onRod={pickRod} onBait={buyBait} onClose={() => setShop(false)} />}
       {collection && !viewing && <Collection catches={profile.catches} place={place} onClose={() => setCollection(false)} onView={setViewing} />}
       {viewing && <Aquarium creature={viewing} info={profile.catches[viewing.id]} onStep={step} onBack={() => setViewing(null)} />}
       {settings && (

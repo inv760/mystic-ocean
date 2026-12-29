@@ -15,9 +15,10 @@ interface Props {
   fishing: boolean;
   place: string;
   onPlaces: () => void;
+  onShop: () => void;
 }
 
-export default function GameHUD({ data, paused, onPause, onSettings, onCamera, onGrab, onCollection, coins, exp, fishing, place, onPlaces }: Props) {
+export default function GameHUD({ data, paused, onPause, onSettings, onCamera, onGrab, onCollection, coins, exp, fishing, place, onPlaces, onShop }: Props) {
   return (
     <>
       <div className="top-left">
@@ -28,6 +29,7 @@ export default function GameHUD({ data, paused, onPause, onSettings, onCamera, o
       <div className="top-right">
         <span className="pill">⏱ {Math.abs(data.speed * 1.94).toFixed(1)} knot · {data.fps} FPS</span>
         <button onClick={onPlaces} disabled={fishing}>Peta</button>
+        <button onClick={onShop} disabled={fishing}>Toko</button>
         <button onClick={onCollection}>Koleksi</button>
         <button onClick={onCamera}>Kamera</button>
         <button onClick={onSettings}>Setelan</button>

@@ -51,6 +51,8 @@ export class FishingView {
   private rod: THREE.Mesh;
   private rodMat = new THREE.MeshStandardMaterial({ color: '#15181c', roughness: 0.3, metalness: 0.6 });
   private line: THREE.Line;
+  private trimMat = new THREE.MeshStandardMaterial({ color: '#1f6fe0', roughness: 0.25, metalness: 0.8 });
+  private rings: THREE.Mesh[] = [];
   private bobber = new THREE.Group();
   private tip = new THREE.Vector3();
   private spot = new THREE.Vector3();
@@ -87,6 +89,9 @@ export class FishingView {
     this.leader.visible = false;
     boat.add(this.fisherman, this.rod, this.catchShadow);
     this.group.add(this.hand, this.leader, this.crane.group);
+    const ring = new THREE.TorusGeometry(0.028, 0.009, 8, 16);
+    for (let i = 0; i < 7; i++) this.rings.push(new THREE.Mesh(ring, this.trimMat));
+    boat.add(...this.rings);
     this.setBend(0);
 
     const geo = new THREE.BufferGeometry().setAttribute(
@@ -99,6 +104,14 @@ export class FishingView {
       new THREE.MeshStandardMaterial({ color, roughness: 0.3, emissive: color, emissiveIntensity: 0.55 })); // menyala di gelap
     this.bobber.add(half('#e5392f', 0), half('#f4f4f4', Math.PI / 2));
     this.group.add(this.line, this.bobber, this.splash.points);
+  }
+
+  /** Warna batang dan gelang sesuai pancing yang dipakai. */
+  setRod(rod: { color: string; trim: string; glow: number }): void {
+    this.rodMat.color.set(rod.color);
+    this.rodMat.emissive.set(rod.color).multiplyScalar(rod.glow);
+    this.trimMat.color.set(rod.trim);
+    this.trimMat.emissive.set(rod.trim).multiplyScalar(rod.glow);
   }
 
   /** Joran: pegangan di tangan nelayan, ujung tertarik ke bawah sesuai tegangan. */
@@ -114,6 +127,12 @@ export class FishingView {
     this.rod.geometry.dispose();
     this.rod.geometry = new THREE.TubeGeometry(curve, 20, 0.022, 8);
     this.tip.copy(curve.v2);
+    const along = new THREE.Vector3(0, 0, 1);
+    this.rings.forEach((r, i) => {
+      const t = 0.06 + i * 0.155;
+      r.position.copy(curve.getPointAt(t));
+      r.quaternion.setFromUnitVectors(along, curve.getTangentAt(t));
+    });
   }
 
   tint(color: string, strength: number): void {

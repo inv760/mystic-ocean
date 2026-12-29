@@ -13,6 +13,8 @@ import { PostFX } from './PostFX';
 import { MIRROR_LAYER, WaterMirror } from './WaterMirror';
 import { UnderwaterScene } from './UnderwaterScene';
 import { AquariumScene } from './AquariumScene';
+import { SwampDecor } from './SwampDecor';
+import { rodById } from '../data/shop';
 import { THEME } from './theme';
 import { mission } from '../data/missions';
 import type { HapticSystem } from './HapticSystem';
@@ -26,6 +28,10 @@ export interface FishingState {
   /** pengambilan gambar aktif dan apakah cut scene masih berjalan */
   shot: 'surface' | 'under'; cine: boolean;
 }
+
+/** Makhluk besar bersuara seperti monster; duyung tidak. */
+const isBig = (c: Creature, weight: number) =>
+  c.category === 'big' || c.category === 'monster' || (c.category !== 'mermaid' && weight >= 100);
 
 export class GameScene {
   paused = false;
@@ -62,6 +68,7 @@ export class GameScene {
   private uiClock = 0;
   private gyro = new GyroSystem();
   private under = new UnderwaterScene();
+  private decor = new SwampDecor();
   private landed = true;
   private aquarium!: AquariumScene;
 
@@ -88,11 +95,11 @@ export class GameScene {
     this.view = new CameraController(this.camera, canvas);
     this.aquarium = new AquariumScene(canvas);
     this.fishView = new FishingView(this.boat.group);
+    this.setRod(save.rod);
     this.fishView.onLunge = () => {
       this.haptic.play('surge');
-      const weight = this.fishing.hooked?.weight ?? 1;
-      this.audio.flop(weight);
-      if (weight >= 100) this.audio.event('attack', false, false);
+      const h = this.fishing.hooked;
+      if (h) this.audio.flop(h.weight, isBig(h.creature, h.weight));
     };
 
     this.fill.position.set(0.4, 0.5, 1);
@@ -112,6 +119,7 @@ export class GameScene {
       this.sky.mesh, this.ocean.mesh, this.boat.group, this.sun, this.sun.target,
       this.ambient,
       this.fishView.group,
+      this.decor.group,
       this.fill,
     );
 
@@ -131,12 +139,13 @@ export class GameScene {
     this.under.setEnvironment(this.envMap.texture);
   }
 
-  /** Ganti tempat memancing: siang atau malam. */
+  /** Ganti tempat memancing. */
   setPlace(place: Place): void {
     this.place = place;
     const t = THEME[place];
     this.sky.setPlace(place);
-    this.ocean.setPlace(place);
+    this.ocean.setPlace(place, this.sky.map);
+    this.decor.setPlace(place);
     this.under.setPlace(place);
     this.audio.setPlace(place);
     this.fishView.tint(t.splash[0], t.splash[1]);
@@ -149,6 +158,10 @@ export class GameScene {
     for (const lamp of this.boat.group.userData.lamps as THREE.Group[]) lamp.visible = t.lanterns;
     this.post?.grade(t.night, t.bloom);
     if (this.envMap) this.refreshSky();
+  }
+
+  setRod(id: string): void {
+    this.fishView.setRod(rodById(id));
   }
 
   applyQuality(quality: Quality): void {
@@ -181,7 +194,7 @@ export class GameScene {
     this.boat.speed = 0;
     this.view.reset();
     const save = loadSave();
-    this.fishing.cast(bait, save.catches, this.place, mission(this.place, save.missions[this.place].level).target.id);
+    this.fishing.cast(bait, save.catches, this.place, mission(this.place, save.missions[this.place].level).target.id, rodById(save.rod));
     this.publish();
   }
 
@@ -222,7 +235,9 @@ export class GameScene {
 
   private onFishEvent(e: FishEvent, c: Creature | null): void {
     const view = this.fishView;
-    this.audio.event(e, c?.rarity === 'Legendaris' || c?.rarity === 'Mitos', c?.category === 'monster');
+    const hooked = this.fishing.hooked;
+    const weight = hooked?.weight ?? 1;
+    this.audio.event(e, c?.rarity === 'Legendaris' || c?.rarity === 'Mitos', !!c && isBig(c, weight), weight);
     if (e === 'cast' && c) view.onCast(c);
     else if (e === 'splash') { view.onSplash(false); this.ripple(1); this.haptic.play('tap'); }
     else if (e === 'nibble') { this.ripple(0.6); this.haptic.play('nibble'); }
@@ -236,7 +251,7 @@ export class GameScene {
     else if (e === 'caught' && c) {
       const r = this.fishing.result!;
       view.onCaught(c, r.length, r.weight);
-      this.audio.water(r.weight);
+      this.audio.slap(r.weight);
       this.landed = false;
       this.ripple(2);
       this.haptic.play(c.rarity === 'Legendaris' || c.rarity === 'Mitos' ? 'legendary' : 'caught');
@@ -249,7 +264,7 @@ export class GameScene {
     if (creature) {
       this.aquarium.scene.environment = this.envMap?.texture ?? null;
       this.aquarium.scene.environmentIntensity = 0.7;
-      this.audio.water(3, 0.7);
+      this.audio.slap(3, 0.6);
     }
   }
 
@@ -301,7 +316,7 @@ export class GameScene {
       // suara mendarat di kapal
       if (!this.landed && this.fishing.phase === 'caught' && this.fishing.t > 4.5) {
         this.landed = true;
-        this.audio.water(this.fishing.result!.weight, 0.9);
+        this.audio.slap(this.fishing.result!.weight, 1.1);
         this.haptic.play('surge');
       }
       this.rippleAge += dt;
@@ -328,6 +343,7 @@ export class GameScene {
       this.publish();
     }
     this.ocean.update(this.time, x, z, heading, speed);
+    this.decor.update(this.time, x, z);
     this.sky.update(this.time, this.camera.position, this.gyro.x * 0.006);
     this.sun.target.position.copy(this.boat.position);
     // close-up tangkapan: cahaya isian datang dari arah kamera
@@ -397,6 +413,7 @@ export class GameScene {
     this.canvas.removeEventListener('pointercancel', this.turnEnd);
     this.gyro.dispose();
     this.under.dispose();
+    this.decor.dispose();
     this.aquarium.dispose();
     this.post?.dispose();
     this.mirror?.dispose();

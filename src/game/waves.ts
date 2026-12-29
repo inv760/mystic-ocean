@@ -9,6 +9,12 @@ export const WAVES: ReadonlyArray<readonly [number, number, number, number]> = [
   [0.3, -1.0, 0.06, 2.6],
 ];
 
+/** Skala kecuraman gelombang: rawa jauh lebih tenang daripada laut. */
+let scale = 1;
+export function setWaveScale(value: number): void {
+  scale = value;
+}
+
 /** Posisi permukaan untuk titik grid (x, z); harus sama dengan ocean.vert. */
 export function gerstner(x: number, z: number, t: number) {
   let px = x, py = 0, pz = z;
@@ -18,7 +24,7 @@ export function gerstner(x: number, z: number, t: number) {
     const n = Math.hypot(dx, dz);
     const ux = dx / n, uz = dz / n;
     const f = k * (ux * x + uz * z - c * t);
-    const a = steep / k;
+    const a = (steep * scale) / k;
     px += ux * a * Math.cos(f);
     py += a * Math.sin(f);
     pz += uz * a * Math.cos(f);

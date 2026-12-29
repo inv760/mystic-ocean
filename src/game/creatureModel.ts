@@ -8,10 +8,11 @@ import { rigAnimator, type Pose } from './rigAnimator';
 const MOUTH: Record<string, [number, number, number]> = {
   udang_naga: [0, 0.09, -0.36],
   siren_abyss: [0, 0.4, 0.05], // berbadan tegak: kail di mulut wajahnya
+  mas_banyak_mata: [0, -0.04, -0.32], // lentera di depan kepalanya bukan mulut
 };
 // badan bercangkang/kaku tidak boleh meliuk seperti ikan
 const FLEX: Record<string, number> = {
-  mermaid_ratu: 0.35, penyu_kembar: 0.12, siput_kosmik: 0.2, buntal_emas: 0.25, peri_ubur: 0.7, naga_merak: 0.7,
+  mermaid_ratu: 0.35, penyu_kembar: 0.12, siput_kosmik: 0.2, buntal_emas: 0.25, peri_ubur: 0.7, naga_merak: 0.7, pari_permata: 0.15, mulut_duri: 0.35, mata_raksasa: 0.7,
 };
 const KEEP = 5; // model yang disimpan di memori
 

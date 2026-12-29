@@ -2,7 +2,8 @@
 import type { FishEvent } from './FishingSystem';
 import type { Place } from '../data/creatures';
 
-const FILES = ['melawan', 'dalam_air', 'tetes', 'cebur_besar', 'cebur_sedang', 'cebur_kecil',
+const FILES = ['melawan', 'dalam_air', 'tetes', 'cebur_kecil',
+  ...Array.from({ length: 8 }, (_, i) => `kepak${i + 1}`), ...Array.from({ length: 5 }, (_, i) => `monster${i + 1}`),
   'kibas1', 'kibas2', 'kibas3', 'kibas4', 'kibas5', 'kibas6'];
 
 /** surface: biasa, fight: melawan di dalam air, wet: tangkapan basah diangkat, tank: aquarium. */
@@ -16,6 +17,8 @@ export class AudioSystem {
   private noiseBuf!: AudioBuffer;
   private timers: number[] = [];
   private lastClick = 0;
+  private lastRoar = -9;
+  private lastPick = new Map<string, number>();
   private bar = 0;
   private ambientMusic!: GainNode;
   private samples = new Map<string, AudioBuffer>();
@@ -60,9 +63,10 @@ export class AudioSystem {
     void this.load();
     this.chords();
     this.timers.push(window.setInterval(() => this.chords(), 6000));
-    this.timers.push(window.setInterval(() => this.place === 'night' && Math.random() < 0.3 && this.moan(), 5000));
-    this.timers.push(window.setInterval(() => this.place === 'night' && Math.random() < 0.35 && this.creak(), 3700));
+    this.timers.push(window.setInterval(() => this.place !== 'day' && Math.random() < 0.3 && this.moan(), 5000));
+    this.timers.push(window.setInterval(() => this.place !== 'day' && Math.random() < 0.35 && this.creak(), 3700));
     this.timers.push(window.setInterval(() => this.place === 'day' && Math.random() < 0.35 && this.gull(), 4000));
+    this.timers.push(window.setInterval(() => this.place === 'swamp' && this.critters(), 1700));
     document.addEventListener('visibilitychange', this.visibility);
   }
 
@@ -132,16 +136,38 @@ export class AudioSystem {
     this.ambientMusic.gain.setTargetAtTime(m === 'fight' ? 0.05 : 1, ctx.currentTime, 0.2);
   }
 
-  /** Cipratan air sesuai berat tangkapan. */
-  water(weight: number, level = 1): void {
-    this.play(weight >= 100 ? 'cebur_besar' : weight >= 10 ? 'cebur_sedang' : 'cebur_kecil', level);
+  /** Ambil salah satu dari beberapa rekaman, tidak pernah sama dengan yang barusan. */
+  private any(prefix: string, count: number): string {
+    let n = Math.floor(Math.random() * (count - 1));
+    if (n >= (this.lastPick.get(prefix) ?? count)) n++;
+    this.lastPick.set(prefix, n);
+    return `${prefix}${n + 1}`;
   }
 
-  /** Kibasan badan basah saat meronta. */
-  flop(weight: number): void {
-    const n = 1 + Math.floor(Math.random() * 6);
-    this.play(`kibas${n}`, 0.9, weight >= 100 ? 0.7 : 1); // yang berat terdengar lebih dalam
-    this.play('cebur_kecil', 0.55, weight >= 100 ? 0.75 : 1.1);
+  /** Ekor basah mengibas: lembut, dan tiap kali berbeda. */
+  slap(weight: number, level = 1): void {
+    const heavy = weight >= 100;
+    this.play(this.any('kepak', 8), 0.55 * level, heavy ? 0.78 : weight >= 10 ? 0.95 : 1.12);
+  }
+
+  /** Raungan makhluk besar; diberi jeda agar tidak bertumpuk. */
+  private roar(weight: number): void {
+    const now = this.ctx?.currentTime ?? 0;
+    if (now - this.lastRoar < 3.5) return;
+    this.lastRoar = now;
+    this.play(this.any('monster', 5), 0.75, weight >= 600 ? 0.82 : 1);
+  }
+
+  /** Suara ikan biasa untuk tangkapan kecil. */
+  private chirp(): void {
+    this.play(this.any('kibas', 6), 0.7);
+  }
+
+  /** Meronta: kibasan basah, ditambah suara makhluknya. */
+  flop(weight: number, big: boolean): void {
+    this.slap(weight);
+    if (big) this.roar(weight);
+    else this.chirp();
   }
 
   setVolume(music: number, sfx: number): void {
@@ -228,6 +254,17 @@ export class AudioSystem {
     for (let i = 0; i < 3; i++) this.tone(base, 0.22, 0.03, { type: 'sawtooth', slide: base * 0.6, delay: i * 0.3, attack: 0.05 });
   }
 
+  /** Malam di rawa: jangkrik bersahutan dan sesekali kodok. */
+  private critters(): void {
+    if (this.mode !== 'surface') return;
+    const f = 4100 + Math.random() * 500;
+    for (let i = 0; i < 4; i++) if (Math.random() < 0.85) this.tone(f, 0.04, 0.012, { delay: i * 0.07 });
+    if (Math.random() < 0.3) {
+      const base = 95 + Math.random() * 60;
+      for (let i = 0; i < 2; i++) this.tone(base, 0.16, 0.08, { type: 'sawtooth', slide: base * 1.7, delay: 0.5 + i * 0.22, attack: 0.03 });
+    }
+  }
+
   setPlace(place: Place): void {
     this.place = place;
   }
@@ -245,12 +282,6 @@ export class AudioSystem {
     for (let i = 0; i < 5; i++) this.tone(base + Math.random() * 25, 0.09, 0.035, { type: 'sawtooth', slide: base * 1.4, delay: i * 0.085 });
   }
 
-  splash(size: number): void {
-    this.noise(0.5 + size * 0.9, 0.25 + size * 0.45, 5000, 300);
-    this.noise(1.2 + size, 0.12 * size, 9000, 2500, { type: 'highpass', delay: 0.15, attack: 0.1 });
-    this.tone(140, 0.35, 0.3 * size, { slide: 45 });
-  }
-
   private fanfare(legendary: boolean): void {
     const notes = legendary ? [261.6, 329.6, 392, 523.3, 659.3, 784] : [392, 523.3, 659.3];
     notes.forEach((f, i) => {
@@ -262,19 +293,17 @@ export class AudioSystem {
     }
   }
 
-  event(e: FishEvent, legendary: boolean, monster: boolean): void {
+  /** big: makhluk besar atau monster (bersuara raungan, bukan suara ikan). */
+  event(e: FishEvent, legendary: boolean, big: boolean, weight = 1): void {
     if (e === 'cast') this.noise(0.6, 0.18, 500, 3500, { type: 'bandpass', attack: 0.2 });
-    else if (e === 'splash') { this.water(2); this.tone(420, 0.15, 0.25, { slide: 160 }); }
+    else if (e === 'splash') { this.play('cebur_kecil', 0.35); this.tone(420, 0.15, 0.2, { slide: 160 }); }
     else if (e === 'nibble') this.tone(520, 0.12, 0.2, { slide: 240 });
-    else if (e === 'bite') { this.water(2); this.tone(988, 0.35, 0.22); this.tone(1319, 0.5, 0.2, { delay: 0.12 }); }
-    else if (e === 'hooked' || e === 'surge') this.water(30, 0.8);
-    else if (e === 'attack') {
-      this.tone(95, 1.1, 0.4, { type: 'sawtooth', slide: 42, attack: 0.15 });
-      this.noise(1.1, 0.35, 420, 90, { attack: 0.2 });
-    } else if (e === 'strain') this.tone(180 + Math.random() * 60, 0.12, 0.09, { type: 'sawtooth', slide: 330 });
+    else if (e === 'bite') { this.play('cebur_kecil', 0.4); this.tone(988, 0.35, 0.22); this.tone(1319, 0.5, 0.2, { delay: 0.12 }); }
+    else if (e === 'hooked' || e === 'surge' || e === 'attack') this.flop(weight, big);
+    else if (e === 'strain') this.tone(180 + Math.random() * 60, 0.12, 0.09, { type: 'sawtooth', slide: 330 });
     else if (e === 'caught') {
       this.fanfare(legendary);
-      if (monster) this.event('attack', false, false);
+      if (big) { this.lastRoar = -9; this.roar(weight); }
     } else if (e === 'lost') this.tone(300, 0.5, 0.18, { type: 'triangle', slide: 110 });
   }
 

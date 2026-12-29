@@ -1,10 +1,11 @@
 export type Category = 'fish' | 'big' | 'monster' | 'mermaid';
 export type Rarity = 'Umum' | 'Langka' | 'Epik' | 'Legendaris' | 'Mitos';
-export type Bait = 'Cacing' | 'Udang' | 'Mutiara';
-export type Place = 'day' | 'night';
+export type Bait = 'Cacing' | 'Udang' | 'Daging' | 'Mutiara';
+export type Place = 'day' | 'night' | 'swamp';
 export const PLACES: Record<Place, { name: string; time: string; blurb: string }> = {
   day: { name: 'Teluk Karang', time: 'Siang', blurb: 'Laut cerah, ikan berwarna-warni dan duyung yang ramah.' },
   night: { name: 'Palung Bulan', time: 'Malam', blurb: 'Laut dalam yang gelap. Makhluknya besar dan ganas.' },
+  swamp: { name: 'Rawa Gelap', time: 'Rawa', blurb: 'Kabut, bulan purnama, dan sesuatu di bawah lumut.' },
 };
 
 export interface Creature {
@@ -33,7 +34,7 @@ const m = (id: string, name: string, rarity: Rarity, color: string, model: strin
 });
 
 // Satu jenis untuk tiap model. Makhluk baru: taruh GLB di public/models, gambar kecil di
-// public/img/thumbs, tambah satu baris di sini, catatan di lore.ts, lalu daftarkan di NIGHT bila ikan malam.
+// public/img/thumbs, tambah satu baris di sini, catatan di lore.ts, lalu daftarkan di NIGHT atau SWAMP bila bukan ikan siang.
 export const CREATURES: Creature[] = [
   { ...c('fish', 'ikan_terbang', 'Ikan Terbang Safir', 'Umum', '#3f8fd0', 'Tropical Ocean', [0.7, 1.2], [1, 7]), model: 'ikan_terbang' },
   { ...c('fish', 'koi_naga', 'Koi Naga Emas', 'Langka', '#f08a2c', 'Tropical Ocean', [0.8, 1.3], [4, 18]), model: 'koi_naga' },
@@ -54,6 +55,13 @@ export const CREATURES: Creature[] = [
   { ...c('monster', 'leviathan_merah', 'Leviathan Sisik Merah', 'Legendaris', '#c22a2a', 'Volcanic Ocean', [3, 5], [600, 1500]), model: 'leviathan_merah' },
   { ...c('monster', 'leviathan_zamrud', 'Leviathan Zamrud', 'Legendaris', '#1f9a62', 'Deep Abyss', [3.5, 6], [700, 1800]), model: 'leviathan_zamrud' },
   { ...c('monster', 'orca_palung', 'Orca Pemangsa Palung', 'Mitos', '#1c2338', 'Deep Abyss', [4, 6.5], [900, 2600]), model: 'orca_palung' },
+  { ...c('fish', 'mas_mata_empat', 'Mas Mata Empat', 'Umum', '#b9d6e2', 'Rawa Gelap', [0.3, 0.7], [0.5, 3]), model: 'mas_banyak_mata' },
+  { ...c('fish', 'rongga_lumut', 'Rongga Lumut', 'Umum', '#8a9a4a', 'Rawa Gelap', [0.5, 1.1], [1.5, 9]), model: 'lumut_rongga' },
+  { ...c('fish', 'mata_merah', 'Si Mata Merah', 'Langka', '#c4553a', 'Rawa Gelap', [0.6, 1.1], [4, 18]), model: 'mata_raksasa' },
+  { ...c('big', 'pari_permata', 'Pari Permata Rawa', 'Langka', '#3f7fe0', 'Rawa Gelap', [1.4, 2.6], [40, 140]), model: 'pari_permata' },
+  { ...c('big', 'biawak_naga', 'Naga Biawak Rawa', 'Epik', '#2f9aa8', 'Rawa Gelap', [1.8, 3.2], [100, 320]), model: 'biawak_naga' },
+  { ...c('monster', 'naga_tanduk', 'Naga Tanduk Rawa', 'Legendaris', '#4a5a8a', 'Rawa Gelap', [2.5, 4.5], [250, 700]), model: 'naga_tanduk' },
+  { ...c('monster', 'mulut_duri', 'Leviathan Mulut Duri', 'Mitos', '#7a7a60', 'Rawa Gelap', [3.5, 6], [800, 2200]), model: 'mulut_duri' },
   m('ocean', 'Samudra', 'Langka', '#1d9fb0', 'mermaid_biru'),
   m('sakura', 'Sakura', 'Epik', '#ef9ac0', 'mermaid_pink'),
   m('golden', 'Emas', 'Epik', '#e2b33a', 'mermaid_emas'),
@@ -63,8 +71,9 @@ export const CREATURES: Creature[] = [
 
 const NIGHT = new Set(['ikan_kaki', 'arwah_tulang', 'siput_kosmik', 'rahang_neon', 'belut_abyss', 'leviathan_muda',
   'siren_abyss', 'leviathan_merah', 'leviathan_zamrud', 'orca_palung', 'mermaid_shadow', 'mermaid_royal']);
+const SWAMP = new Set(['mas_mata_empat', 'rongga_lumut', 'mata_merah', 'pari_permata', 'biawak_naga', 'naga_tanduk', 'mulut_duri']);
 for (const x of CREATURES) {
-  x.place = NIGHT.has(x.id) ? 'night' : 'day';
+  x.place = SWAMP.has(x.id) ? 'swamp' : NIGHT.has(x.id) ? 'night' : 'day';
   x.habitat = PLACES[x.place].name;
 }
 
@@ -72,8 +81,10 @@ export const VALUE: Record<Rarity, number> = { Umum: 20, Langka: 80, Epik: 250, 
 
 // bobot di dalam kelompoknya; dibuat landai agar tangkapan tidak itu-itu saja
 const TIER: Record<Rarity, number> = { Umum: 10, Langka: 7, Epik: 4.5, Legendaris: 2.8, Mitos: 1.2 };
-const LUCK: Record<Bait, number> = { Cacing: 1, Udang: 1.4, Mutiara: 2.4 };
-const MERMAID_CHANCE: Record<Bait, number> = { Cacing: 0.16, Udang: 0.22, Mutiara: 0.34 };
+const LUCK: Record<Bait, number> = { Cacing: 1, Udang: 1.4, Daging: 1.6, Mutiara: 2.4 };
+const MERMAID_CHANCE: Record<Bait, number> = { Cacing: 0.16, Udang: 0.22, Daging: 0.08, Mutiara: 0.34 };
+/** Daging mengundang yang besar dan buas. */
+const MEAT = 2.4;
 
 /**
  * Pilih tangkapan di tempat ini. Yang baru saja terpancing tidak diulang, yang belum
@@ -81,17 +92,19 @@ const MERMAID_CHANCE: Record<Bait, number> = { Cacing: 0.16, Udang: 0.22, Mutiar
  */
 export function pickCreature(
   bait: Bait, rng: () => number = Math.random, recent: readonly string[] = [], known: Record<string, unknown> = {},
-  place: Place = 'day', target?: string,
+  place: Place = 'day', target?: string, rodLuck = 1,
 ): Creature {
   const local = CREATURES.filter((x) => x.place === place);
   const wanted = local.find((x) => x.id === target);
   if (wanted && recent[recent.length - 1] !== wanted.id && rng() < 0.18) return wanted;
-  const mermaid = rng() < MERMAID_CHANCE[bait];
+  // tempat tanpa duyung (rawa) selalu memakai seluruh penghuninya
+  const mermaid = local.some((x) => x.category === 'mermaid') && rng() < MERMAID_CHANCE[bait] * rodLuck;
   const group = local.filter((x) => (x.category === 'mermaid') === mermaid);
   const fresh = group.filter((x) => !recent.includes(x.id));
   const pool = fresh.length ? fresh : group.filter((x) => x.id !== recent[recent.length - 1]);
   const odds = pool.map((x) =>
-    TIER[x.rarity] * (x.rarity === 'Umum' || x.rarity === 'Langka' ? 1 : LUCK[bait]) * (known[x.id] ? 1 : 2));
+    TIER[x.rarity] * (x.rarity === 'Umum' || x.rarity === 'Langka' ? 1 : LUCK[bait] * rodLuck)
+    * (bait === 'Daging' && (x.category === 'big' || x.category === 'monster') ? MEAT : 1) * (known[x.id] ? 1 : 2));
   let r = rng() * odds.reduce((a, b) => a + b, 0);
   return pool.find((_, i) => (r -= odds[i]) <= 0) ?? pool[0];
 }

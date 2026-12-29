@@ -173,10 +173,7 @@ export class UnderwaterScene {
   private follow = new THREE.Vector2(); // posisi kamera
 
   constructor() {
-    const map = new THREE.TextureLoader().load('./img/underwater.webp');
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.wrapS = THREE.MirroredRepeatWrapping;
-    this.uniforms.uMap.value = map;
+    this.uniforms.uMap.value = this.backdrop('underwater');
 
     const quad = (frag: string, order: number, additive: boolean) => {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -236,6 +233,19 @@ export class UnderwaterScene {
     this.scene.fog = new THREE.Fog('#03141b', 3.5, 19);
   }
 
+  private maps = new Map<string, THREE.Texture>();
+
+  private backdrop(name: string): THREE.Texture {
+    let map = this.maps.get(name);
+    if (!map) {
+      map = new THREE.TextureLoader().load(`./img/${name}.webp`);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = THREE.MirroredRepeatWrapping;
+      this.maps.set(name, map);
+    }
+    return map;
+  }
+
   setEnvironment(map: THREE.Texture): void {
     this.scene.environment = map;
     this.scene.environmentIntensity = this.envLevel;
@@ -243,7 +253,9 @@ export class UnderwaterScene {
 
   setPlace(place: Place): void {
     const t = THEME[place], u = t.under, l = this.lights!;
-    this.uniforms.uNight.value = this.blur.uniforms.uNight.value = t.night;
+    // rawa: lukisannya sudah gelap, jadi hanya sedikit sentuhan malam pada sinar dan tepi layar
+    this.uniforms.uNight.value = this.blur.uniforms.uNight.value = place === 'swamp' ? 0.45 : t.night;
+    this.uniforms.uMap.value = this.backdrop(place === 'swamp' ? 'underwater_swamp' : 'underwater');
     for (const key of ['front', 'sun', 'rim'] as const) {
       l[key].color.set(u[key][0]);
       l[key].intensity = u[key][1];

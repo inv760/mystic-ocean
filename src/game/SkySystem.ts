@@ -2,26 +2,23 @@ import * as THREE from 'three';
 import vert from '../shaders/sky.vert?raw';
 import nightFrag from '../shaders/sky.frag?raw';
 import dayFrag from '../shaders/sky_day.frag?raw';
+import swampFrag from '../shaders/sky_swamp.frag?raw';
 import { THEME } from './theme';
 import type { Place } from '../data/creatures';
-
-export const SUN_U = 447 / 4668; // posisi matahari pada panorama
 
 export class SkySystem {
   readonly mesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private birds: THREE.Sprite[] = [];
   private frames: THREE.CanvasTexture[] = [0.9, 0.35, -0.45, 0.1].map((lift) => birdTexture(lift, THEME.day.bird));
   private texture: THREE.Texture;
+  private textures = new Map<string, THREE.Texture>();
+  private birdsOn = true;
 
   /** Dipanggil setelah gambar langit selesai dimuat. */
   onReady: () => void = () => undefined;
 
   constructor(sunDir: THREE.Vector3) {
-    this.texture = new THREE.TextureLoader().load('./img/sky.webp', () => this.onReady());
-    this.texture.colorSpace = THREE.SRGBColorSpace;
-    this.texture.wrapS = THREE.RepeatWrapping;
-    this.texture.minFilter = THREE.LinearFilter; // tanpa mipmap: tidak ada garis sambungan
-    this.texture.generateMipmaps = false;
+    this.texture = this.panorama('sky');
     this.mesh = new THREE.Mesh(
       new THREE.SphereGeometry(900, 48, 32),
       new THREE.ShaderMaterial({
@@ -31,7 +28,8 @@ export class SkySystem {
         depthWrite: false,
         uniforms: {
           uTime: { value: 0 }, uSunDir: { value: sunDir }, uSky: { value: this.texture },
-          uSunAz: { value: Math.atan2(sunDir.x, -sunDir.z) }, uSunU: { value: SUN_U }, uShift: { value: 0 },
+          uSunAz: { value: Math.atan2(sunDir.x, -sunDir.z) }, uSunU: { value: THEME.day.sunU }, uShift: { value: 0 },
+          uSkyV: { value: 0.4 },
           uHorizon: { value: new THREE.Color() }, uZenith: { value: new THREE.Color() }, uEnv: { value: 0 },
         },
       }),
@@ -43,13 +41,32 @@ export class SkySystem {
     }
   }
 
+  /** Gambar langit dimuat saat pertama kali dipakai. */
+  private panorama(name: string): THREE.Texture {
+    let t = this.textures.get(name);
+    if (!t) {
+      t = new THREE.TextureLoader().load(`./img/${name}.webp`, () => this.onReady());
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = THREE.RepeatWrapping;
+      t.minFilter = THREE.LinearFilter; // tanpa mipmap: tidak ada garis sambungan
+      t.generateMipmaps = false;
+      this.textures.set(name, t);
+    }
+    return t;
+  }
+
   setPlace(place: Place): void {
     const t = THEME[place];
     const m = this.mesh.material;
-    m.fragmentShader = place === 'day' ? dayFrag : nightFrag;
+    m.fragmentShader = { day: dayFrag, night: nightFrag, swamp: swampFrag }[place];
+    this.texture = m.uniforms.uSky.value = this.panorama(place === 'swamp' ? 'sky_swamp' : 'sky');
+    m.uniforms.uSunU.value = t.sunU;
+    m.uniforms.uSkyV.value = t.skyV;
     m.uniforms.uHorizon.value.set(t.horizon);
     m.uniforms.uZenith.value.set(t.zenith);
     m.needsUpdate = true;
+    this.birdsOn = t.birds;
+    this.birds.forEach((b) => (b.visible = t.birds));
     this.frames.forEach((f) => f.dispose());
     this.frames = [0.9, 0.35, -0.45, 0.1].map((lift) => birdTexture(lift, t.bird));
   }
@@ -87,7 +104,7 @@ export class SkySystem {
   }
 
   dispose(): void {
-    this.texture.dispose();
+    this.textures.forEach((t) => t.dispose());
     this.frames.forEach((f) => f.dispose());
     this.birds.forEach((b) => b.material.dispose());
     this.mesh.geometry.dispose();
