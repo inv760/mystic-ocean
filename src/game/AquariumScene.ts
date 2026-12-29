@@ -201,7 +201,9 @@ export class AquariumScene {
     const g = model.group;
     g.position.copy(at);
     if (swim.bob) g.position.y += Math.sin(t * (swim.every ?? 1.4)) * swim.bob;
-    if (model.isMermaid) {
+    if (swim.front) {
+      g.rotation.set(0, Math.PI + Math.sin(this.angle * 2) * 0.55, Math.sin(this.angle * 3) * 0.08, 'YXZ');
+    } else if (model.isMermaid) {
       g.rotation.set(Math.PI / 2 - pitch - 0.35, Math.atan2(dir.x, dir.z), 0, 'YXZ');
       g.rotateY(-THREE.MathUtils.clamp(dir.x * 1.6, -1, 1) * 1.15);
     } else {

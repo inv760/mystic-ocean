@@ -20,7 +20,7 @@ import { THEME } from './theme';
 import { mission } from '../data/missions';
 import type { HapticSystem } from './HapticSystem';
 import type { AudioSystem } from './AudioSystem';
-import type { Bait, Creature, Place } from '../data/creatures';
+import { BOSS_EVERY, BOSS_REST, BOSS_RETRY, bossOf, type Bait, type Creature, type Place } from '../data/creatures';
 
 export interface Telemetry { x: number; z: number; heading: number; speed: number; fps: number }
 
@@ -28,11 +28,13 @@ export interface FishingState {
   phase: Phase; tension: number; progress: number; surging: boolean; message: string; result: Catch | null;
   /** pengambilan gambar aktif dan apakah cut scene masih berjalan */
   shot: 'surface' | 'under'; cine: boolean;
+  /** tangkapan lagi sampai boss muncul (0 = sedang menunggu) */
+  bossIn: number;
 }
 
 /** Makhluk besar bersuara seperti monster; duyung tidak. */
 const isBig = (c: Creature, weight: number) =>
-  c.category === 'big' || c.category === 'monster' || (c.category !== 'mermaid' && weight >= 100);
+  c.category === 'big' || c.category === 'monster' || c.category === 'boss' || (c.category !== 'mermaid' && weight >= 100);
 
 export class GameScene {
   paused = false;
@@ -71,6 +73,8 @@ export class GameScene {
   private under = new UnderwaterScene();
   private decor = new SwampDecor();
   private strike = new StrikeFX();
+  private bossCount = loadSave().bossCount;
+  private fought = false;
   private landed = true;
   private aquarium!: AquariumScene;
 
@@ -196,8 +200,19 @@ export class GameScene {
     this.boat.speed = 0;
     this.view.reset();
     const save = loadSave();
-    this.fishing.cast(bait, save.catches, this.place, mission(this.place, save.missions[this.place].level).target.id, rodById(save.rod));
+    const boss = this.bossIn === 0 ? bossOf(this.place) : undefined;
+    this.fought = false;
+    this.fishing.cast(bait, save.catches, this.place, mission(this.place, save.missions[this.place].level).target.id, rodById(save.rod), boss);
     this.publish();
+  }
+
+  private get bossIn(): number {
+    return Math.max(0, BOSS_EVERY - this.bossCount[this.place]);
+  }
+
+  private countBoss(value: number): void {
+    this.bossCount = { ...this.bossCount, [this.place]: value };
+    writeSave({ bossCount: this.bossCount });
   }
 
   reel(on: boolean): void {
@@ -220,7 +235,7 @@ export class GameScene {
   private publish(): void {
     const { phase, tension, progress, surging, message, result, t } = this.fishing;
     const cine = phase === 'caught' && t < this.fishView.cineLength();
-    this.onFishing({ phase, tension, progress, surging, message, result, shot: this.fishView.shot(this.fishing), cine });
+    this.onFishing({ phase, tension, progress, surging, message, result, shot: this.fishView.shot(this.fishing), cine, bossIn: this.bossIn });
   }
 
   /** Lewati cut scene. */
@@ -239,6 +254,10 @@ export class GameScene {
     const view = this.fishView;
     const hooked = this.fishing.hooked;
     const weight = hooked?.weight ?? 1;
+    const boss = c?.category === 'boss';
+    if (e === 'hooked') this.fought = true;
+    else if (e === 'caught') this.countBoss(boss ? BOSS_EVERY - BOSS_REST : this.bossCount[this.place] + 1);
+    else if (e === 'lost' && boss && this.fought) this.countBoss(BOSS_EVERY - BOSS_RETRY);
     this.audio.event(e, c?.rarity === 'Legendaris' || c?.rarity === 'Mitos', !!c && isBig(c, weight), weight);
     if (e === 'cast' && c) view.onCast(c);
     else if (e === 'splash') { view.onSplash(false); this.ripple(1); this.haptic.play('tap'); }
@@ -389,7 +408,7 @@ export class GameScene {
     if (this.mirror) {
       // model dimuat belakangan, jadi lapisan pantulan dipasang tiap frame
       this.boat.group.traverse((o) => o.layers.enable(MIRROR_LAYER));
-      this.fishView.group.traverse((o) => { if (o instanceof THREE.Mesh) o.layers.enable(MIRROR_LAYER); });
+      this.fishView.group.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.noMirror) o.layers.enable(MIRROR_LAYER); });
       this.mirror.render(this.renderer, this.scene, this.camera);
       const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
       this.ocean.setMirror(this.mirror.target.texture, size.x, size.y);

@@ -181,3 +181,6 @@ button.gold, button.primary, button.active, .buy.price { border-image-source: ur
 .saweria .row { flex-wrap: wrap; justify-content: center; align-items: center; }
 .saweria a.ig { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; border: 8px solid transparent; border-image: url(/img/ui/frame_blue.svg) 24 fill / 12px stretch; color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; text-shadow: 0 2px 2px #000c; }
 .saweria button { min-width: 0; }
+.pill.boss { font-size: 11px; color: #ffb0a0; }
+.pill.boss.ready { color: #fff; border-image-source: url(/img/ui/frame_gold.svg); animation: bossblink 0.9s ease-in-out infinite alternate; }
+@keyframes bossblink { to { filter: brightness(1.35); } }

@@ -11,6 +11,7 @@ const STYLE: Record<Category, { rate: number; force: number; every: number; last
   big: { rate: 11, force: 32, every: 4.0, lasts: 1.5 },
   monster: { rate: 10, force: 46, every: 3.4, lasts: 1.0 },
   mermaid: { rate: 10, force: 36, every: 2.8, lasts: 1.1 },
+  boss: { rate: 6.8, force: 40, every: 3.0, lasts: 1.4 }, // sangat alot dan sering mengamuk
 };
 const HARD: Record<Rarity, number> = { Umum: 1, Langka: 1.05, Epik: 1.15, Legendaris: 1.25, Mitos: 1.35 };
 
@@ -51,11 +52,11 @@ export class FishingSystem {
     this.t = 0;
   }
 
-  cast(bait: Bait, known: Record<string, unknown> = {}, place: Place = 'day', target?: string, gear: Gear = PLAIN): void {
+  cast(bait: Bait, known: Record<string, unknown> = {}, place: Place = 'day', target?: string, gear: Gear = PLAIN, boss?: Creature): void {
     if (this.phase !== 'idle') return;
     this.gear = gear;
-    this.target = pickCreature(bait, this.rng, this.recent, known, place, target, gear.luck);
-    this.recent = [...this.recent, this.target.id].slice(-4);
+    this.target = boss ?? pickCreature(bait, this.rng, this.recent, known, place, target, gear.luck);
+    if (!boss) this.recent = [...this.recent, this.target.id].slice(-4);
     const k = this.rng();
     const lerp = (r: [number, number]) => Math.round((r[0] + (r[1] - r[0]) * k) * 10) / 10;
     this.hooked = { creature: this.target, length: lerp(this.target.length), weight: lerp(this.target.weight) };
@@ -134,8 +135,8 @@ export class FishingSystem {
       this.surgeLeft = s.lasts;
       // mermaid kadang berenang ke arah perahu: senar mengendur, harus digulung
       this.feint = c.category === 'mermaid' && this.rng() < 0.3;
-      if (c.category === 'monster') {
-        this.progress = Math.max(0, this.progress - 6);
+      if (c.category === 'monster' || c.category === 'boss') {
+        this.progress = Math.max(0, this.progress - (c.category === 'boss' ? 3 : 6));
         this.emit('attack', c);
       } else if (c.category !== 'fish') {
         this.emit('surge', c);

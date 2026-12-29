@@ -14,17 +14,19 @@ interface Props {
   exp: number;
   fishing: boolean;
   place: string;
+  bossIn: number;
   onPlaces: () => void;
   onShop: () => void;
 }
 
-export default function GameHUD({ data, paused, onPause, onSettings, onCamera, onGrab, onCollection, coins, exp, fishing, place, onPlaces, onShop }: Props) {
+export default function GameHUD({ data, paused, onPause, onSettings, onCamera, onGrab, onCollection, coins, exp, fishing, place, bossIn, onPlaces, onShop }: Props) {
   return (
     <>
       <div className="top-left">
         <div className="pill">Lv.{Math.floor(exp / 200) + 1} · {exp % 200}/200 <em>|</em> <i className="coin" /> {coins}</div>
         <div className="radar"><MiniMap data={data} /><i /></div>
         <div className="pill">{place}</div>
+        <div className={`pill boss ${bossIn ? '' : 'ready'}`}>{bossIn ? `☠ Boss: ${bossIn} tangkapan lagi` : '☠ BOSS MENUNGGU!'}</div>
       </div>
       <div className="top-right">
         <span className="pill">⏱ {Math.abs(data.speed * 1.94).toFixed(1)} knot · {data.fps} FPS</span>

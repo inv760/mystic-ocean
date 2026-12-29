@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 
 /** swim: berenang/meronta di air, air: melayang, deck: ikan tergeletak, lie: duyung telentang, hang: tergantung di kail. */
 export type Pose = 'swim' | 'air' | 'deck' | 'hang' | 'lie';
+// boss: 'lie' = terkulai kalah, lainnya meronta
 
 type Arm = [number, number, number, number]; // lengan x, lengan buka, siku x, siku z
 interface Gesture { p: Arm; n: Arm; head: [number, number, number] } // head: angkat, toleh, miring

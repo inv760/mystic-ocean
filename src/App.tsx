@@ -41,7 +41,7 @@ export default function App() {
   const [bait, setBait] = useState<Bait>('Cacing');
   const [gear, setGear] = useState({ rods: save.rods, rod: save.rod, baits: save.baits });
   const [shop, setShop] = useState(false);
-  const [fishing, setFishing] = useState<FishingState>({ phase: 'idle', tension: 0, progress: 0, surging: false, message: '', result: null, shot: 'surface', cine: false });
+  const [fishing, setFishing] = useState<FishingState>({ phase: 'idle', tension: 0, progress: 0, surging: false, message: '', result: null, shot: 'surface', cine: false, bossIn: 1 });
   const [data, setData] = useState<Telemetry>({ x: save.boat.x, z: save.boat.z, heading: save.boat.heading, speed: 0, fps: 0 });
 
   useEffect(() => {
@@ -63,7 +63,8 @@ export default function App() {
     if (!r) return;
     const value = VALUE[r.creature.rarity];
     const old = profile.catches[r.creature.id];
-    const step_ = advance(place, missions[place], r.creature.id, r.weight);
+    // berat boss tidak dihitung ke misi, agar misi tidak langsung tuntas
+    const step_ = advance(place, missions[place], r.creature.id, r.creature.category === 'boss' ? 0 : r.weight);
     const reward = step_.done?.reward ?? 0;
     const nextMissions = { ...missions, [place]: step_.progress };
     setMissions(nextMissions);
@@ -164,6 +165,7 @@ export default function App() {
           place={`${PLACES[place].name} · ${PLACES[place].time}`}
           onPlaces={() => { haptic.current.play('tap'); setScreen('places'); }}
           fishing={fishing.phase !== 'idle'}
+          bossIn={fishing.bossIn}
           onShop={openShop}
         />
       )}

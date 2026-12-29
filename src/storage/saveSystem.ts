@@ -14,6 +14,8 @@ export interface SaveData {
   catches: Record<string, { count: number; best: number }>;
   place: Place;
   missions: Record<Place, MissionProgress>;
+  /** tangkapan sejak boss terakhir di tiap tempat */
+  bossCount: Record<Place, number>;
   /** pancing & umpan yang sudah dibeli, dan pancing yang dipakai */
   rods: string[];
   rod: string;
@@ -24,6 +26,7 @@ const KEY = 'mystic-ocean-save-v1';
 const DEFAULTS: SaveData = { quality: 'MEDIUM', vibration: true, music: 0.6, sfx: 0.8, boat: { x: 0, z: 0, heading: 0 }, coins: 0, exp: 0, catches: {}, place: 'day',
   missions: { day: { level: 0, weight: 0, got: false }, night: { level: 0, weight: 0, got: false }, swamp: { level: 0, weight: 0, got: false } },
   rods: ['bambu'], rod: 'bambu', baits: ['Cacing'],
+  bossCount: { day: 0, night: 0, swamp: 0 },
 };
 
 // duyung lama yang berbagi model digabung ke jenis yang tersisa, agar koleksi tidak hilang
@@ -53,7 +56,7 @@ export function loadSave(): SaveData {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SaveData>;
     return {
       ...DEFAULTS, ...raw, boat: { ...DEFAULTS.boat, ...raw.boat },
-      missions: { ...DEFAULTS.missions, ...raw.missions }, catches: merge(raw.catches ?? {}),
+      missions: { ...DEFAULTS.missions, ...raw.missions }, bossCount: { ...DEFAULTS.bossCount, ...raw.bossCount }, catches: merge(raw.catches ?? {}),
     };
   } catch {
     return structuredClone(DEFAULTS);

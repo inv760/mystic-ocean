@@ -1,4 +1,4 @@
-export type Category = 'fish' | 'big' | 'monster' | 'mermaid';
+export type Category = 'fish' | 'big' | 'monster' | 'mermaid' | 'boss';
 export type Rarity = 'Umum' | 'Langka' | 'Epik' | 'Legendaris' | 'Mitos';
 export type Bait = 'Cacing' | 'Udang' | 'Daging' | 'Mutiara';
 export type Place = 'day' | 'night' | 'swamp';
@@ -73,11 +73,21 @@ export const CREATURES: Creature[] = [
   m('golden', 'Emas', 'Epik', '#e2b33a', 'mermaid_emas'),
   m('shadow', 'Bayangan', 'Legendaris', '#6a5a9a', 'mermaid_ungu'),
   m('royal', 'Ratu', 'Mitos', '#8b4fd0', 'mermaid_ratu'),
+  // boss: satu di tiap tempat, muncul setelah beberapa tangkapan
+  { ...c('boss', 'boss_kelopak', 'Sang Kelopak Lapar', 'Mitos', '#e0486a', 'Teluk Karang', [23, 23], [9000, 12000]), model: 'boss_kelopak' },
+  { ...c('boss', 'boss_kepiting', 'Raja Capit Berwajah', 'Mitos', '#8a7ac8', 'Palung Bulan', [20, 20], [14000, 18000]), model: 'boss_kepiting' },
+  { ...c('boss', 'boss_katak', 'Induk Rawa Pelahap', 'Mitos', '#8a9a3a', 'Rawa Gelap', [19, 19], [11000, 15000]), model: 'boss_katak' },
 ];
 
-const NIGHT = new Set(['ikan_kaki', 'arwah_tulang', 'siput_kosmik', 'rahang_neon', 'belut_abyss', 'leviathan_muda',
+export const bossOf = (place: Place) => CREATURES.find((x) => x.category === 'boss' && x.place === place)!;
+/** Tangkapan biasa sampai boss pertama, jeda setelah boss kalah, dan jeda setelah boss lolos. */
+export const BOSS_EVERY = 3;
+export const BOSS_REST = 7;
+export const BOSS_RETRY = 2;
+
+const NIGHT = new Set(['boss_kepiting', 'ikan_kaki', 'arwah_tulang', 'siput_kosmik', 'rahang_neon', 'belut_abyss', 'leviathan_muda',
   'siren_abyss', 'leviathan_merah', 'leviathan_zamrud', 'orca_palung', 'mermaid_shadow', 'mermaid_royal']);
-const SWAMP = new Set(['mas_mata_empat', 'rongga_lumut', 'mata_merah', 'pari_permata', 'biawak_naga', 'naga_tanduk', 'mulut_duri',
+const SWAMP = new Set(['boss_katak', 'mas_mata_empat', 'rongga_lumut', 'mata_merah', 'pari_permata', 'biawak_naga', 'naga_tanduk', 'mulut_duri',
   'sayap_prisma', 'seribu_mata', 'siren_lumut', 'rahang_karang', 'lipan_laut', 'naga_neon']);
 for (const x of CREATURES) {
   x.place = SWAMP.has(x.id) ? 'swamp' : NIGHT.has(x.id) ? 'night' : 'day';
@@ -101,7 +111,7 @@ export function pickCreature(
   bait: Bait, rng: () => number = Math.random, recent: readonly string[] = [], known: Record<string, unknown> = {},
   place: Place = 'day', target?: string, rodLuck = 1,
 ): Creature {
-  const local = CREATURES.filter((x) => x.place === place);
+  const local = CREATURES.filter((x) => x.place === place && x.category !== 'boss');
   const wanted = local.find((x) => x.id === target);
   if (wanted && recent[recent.length - 1] !== wanted.id && rng() < 0.18) return wanted;
   // tempat tanpa duyung (rawa) selalu memakai seluruh penghuninya

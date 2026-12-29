@@ -3,7 +3,7 @@ import type { FishEvent } from './FishingSystem';
 import type { Place } from '../data/creatures';
 
 const FILES = ['melawan', 'strike',
-  ...Array.from({ length: 8 }, (_, i) => `kepak${i + 1}`), ...Array.from({ length: 5 }, (_, i) => `monster${i + 1}`),
+  ...Array.from({ length: 8 }, (_, i) => `kepak${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `monster${i + 1}`),
   'kibas1', 'kibas2', 'kibas3', 'kibas4', 'kibas5', 'kibas6'];
 
 /** surface: biasa, fight: melawan (musik berputar), tank: aquarium. */
@@ -161,7 +161,7 @@ export class AudioSystem {
     const now = this.ctx?.currentTime ?? 0;
     if (now - this.lastRoar < 3.5) return;
     this.lastRoar = now;
-    this.play(this.any('monster', 5), 0.75, weight >= 600 ? 0.82 : 1, delay);
+    this.play(this.any('monster', 6), 0.85, weight >= 600 ? 0.82 : 1, delay);
   }
 
   /** Suara ikan biasa untuk tangkapan kecil. */

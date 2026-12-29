@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Creature } from '../data/creatures';
+import { bossRig } from './bossRig';
 import { rigAnimator, type Pose } from './rigAnimator';
 
 // mulut yang tidak bisa ditebak dari ujung depan (ada sungut panjang)
@@ -11,6 +12,9 @@ const MOUTH: Record<string, [number, number, number]> = {
   naga_neon: [0, 0.03, -0.47], // ujung rahang atas
   siren_lumut: [0, -0.08, -0.455],
   udang_naga: [0, 0.09, -0.36],
+  boss_kelopak: [0, -0.045, -0.45],
+  boss_kepiting: [0, 0.07, -0.27],
+  boss_katak: [0, -0.1, -0.41],
   siren_abyss: [0, 0.4, 0.05], // berbadan tegak: kail di mulut wajahnya
   mas_banyak_mata: [0, -0.04, -0.32], // lentera di depan kepalanya bukan mulut
 };
@@ -85,14 +89,21 @@ export class CreatureModel {
         const scene = gltf.scene; // hanya satu tangkapan tampil, tidak perlu disalin
         scene.traverse((o) => {
           if (o instanceof THREE.Mesh) {
-            o.castShadow = true;
+            o.castShadow = creature.category !== 'boss';
             o.frustumCulled = false; // tulang menggeser vertex keluar kotak awal
             const m = o.material as THREE.MeshStandardMaterial;
             if (m.map) m.map.anisotropy = 4;
             o.receiveShadow = true;
           }
         });
-        this.animate = rigAnimator(scene, this.isMermaid, FLEX[creature.model!] ?? 1);
+        if (creature.category === 'boss') {
+          const u = bossRig(scene, creature.model!);
+          this.animate = (time, strength, pose) => {
+            u.uT.value = time;
+            u.uRage.value = pose === 'lie' ? 0.1 : strength;
+            u.uLimp.value = pose === 'lie' ? 1 : 0;
+          };
+        } else this.animate = rigAnimator(scene, this.isMermaid, FLEX[creature.model!] ?? 1);
         this.animate(0, 0, 'swim'); // kembalikan tulang ke posisi diam sebelum diukur
         scene.removeFromParent();
         scene.updateMatrixWorld(true);

@@ -8,6 +8,7 @@ export interface Swim {
   radius?: number; // lebar lintasan (1 = penuh)
   bob?: number; // naik-turun berdenyut
   floor?: number; // tinggi tetap bagi yang merayap di dasar
+  front?: boolean; // wajahnya di depan badan lebar: selalu menghadap penonton
 }
 
 const s = (speed: number, tempo: number, power: number, more: Partial<Swim> = {}): Swim => ({ speed, tempo, power, ...more });
@@ -37,6 +38,9 @@ export const SWIM: Record<string, Swim> = {
   penyu_kembar: s(0.24, 0.4, 0.5, { bob: 0.14 }),
   pari_permata: s(0.34, 0.45, 0.6, { bob: 0.18 }),
   siput_kosmik: s(0.09, 0.22, 0.35, { radius: 0.5, floor: -1.25 }),
+  boss_kelopak: s(0.2, 0.55, 0.6, { radius: 0.4 }),
+  boss_kepiting: s(0.16, 0.6, 0.6, { radius: 0.35, front: true }),
+  boss_katak: s(0.16, 0.5, 0.6, { radius: 0.35 }),
   siren_abyss: s(0.5, 0.95, 0.85, { burst: 1.4, every: 1.2 }),
   mermaid_biru: duyung, mermaid_pink: duyung, mermaid_emas: duyung, mermaid_ungu: duyung, mermaid_ratu: duyung,
 };

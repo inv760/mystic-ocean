@@ -1,5 +1,8 @@
 // Catatan tentang tiap makhluk, ditulis seperti buku harian nelayan Pak Wiryo.
 export const LORE: Record<string, string> = {
+  boss_kelopak: 'Kukira taman karang sedang mekar di bawah perahuku. Lalu tengah bunganya membuka mulut.',
+  boss_kepiting: 'Ia membawa wajah seseorang di perutnya. Aku pura-pura tidak mengenalinya.',
+  boss_katak: 'Airnya naik, padahal tidak hujan. Ternyata ia yang sedang bangun.',
   ikan_terbang: 'Melompat tepat sebelum badai. Kalau ia terbang ke arah perahumu, pulanglah. Aku tidak pulang.',
   koi_naga: 'Konon ia koi biasa yang menelan bayangan bulan. Sejak itu sisiknya hangat, bahkan setelah diangkat.',
   ikan_kaki: 'Malam ketiga, kudengar ketukan di lambung kapal. Enam kali. Selalu enam kali.',

@@ -27,6 +27,8 @@ const LUNGE_EVERY = 1.8; // detik antar amukan
 const SPREAD: Record<string, number> = { penyu_kembar: 0.8, peri_ubur: 0.9, siput_kosmik: 0.9 };
 const CRANE_KG = 100; // mulai berat ini diangkat dengan derek
 const LONGEST = 6.5; // panjang model terbesar (meter)
+// seberapa tinggi boss mengambang (pecahan panjang) agar mulut dan tangannya terlihat di atas air
+const FLOAT: Record<string, number> = { boss_kelopak: 0.03, boss_kepiting: 0.06, boss_katak: 0.19 };
 // seberapa besar tangkapan mengisi layar menurut beratnya: [kg, porsi tinggi layar]
 const FILL: [number, number][] = [[0.5, 0.36], [5, 0.48], [30, 0.6], [100, 0.72], [400, 0.84], [1200, 0.95]];
 
@@ -69,6 +71,10 @@ export class FishingView {
   /** dipanggil tiap kali tangkapan yang digantung mengamuk */
   onLunge: () => void = () => undefined;
   private lunges = 0;
+  private bossAge = 0;
+  private bossFloat = 0;
+  private bossClock = 0;
+  private bossRage = 0.75;
   private face = 0;
   private weight = 1;
   private spread = 1;
@@ -164,7 +170,9 @@ export class FishingView {
   onHooked(creature: Creature, length: number, weight: number): void {
     this.clearCreature();
     this.weight = weight;
-    this.model = new CreatureModel(creature, Math.min(length, creature.category === 'mermaid' ? 3.2 : LONGEST));
+    this.model = new CreatureModel(creature, creature.category === 'boss' ? length : Math.min(length, creature.category === 'mermaid' ? 3.2 : LONGEST));
+    this.bossAge = 0;
+    this.bossFloat = FLOAT[creature.model!] ?? 0;
     this.face = FACE[creature.model!] ?? 0;
     this.spread = SPREAD[creature.model!] ?? 1;
     this.lunges = 0;
@@ -178,12 +186,13 @@ export class FishingView {
     this.group.add(this.model!.group);
     this.model!.group.scale.setScalar(this.model!.length); // adegan bawah laut boleh membesarkannya
     const size = this.model!.length;
-    this.splash.emit(this.spot, Math.round(160 + size * 220), 1 + size, 4 + size * 1.6);
+    if (creature.category === 'boss') this.splash.emit(this.world(size * 0.5, 0, -4), 600, 7, 9);
+    else this.splash.emit(this.spot, Math.round(160 + size * 220), 1 + size, 4 + size * 1.6);
   }
 
   /** Latar dikaburkan halus hanya saat cut scene memperlihatkan tangkapan. */
   depthOfField(f: FishingSystem): number {
-    if (f.phase !== 'caught' || !this.model) return 0;
+    if (f.phase !== 'caught' || !this.model || this.boss) return 0;
     return THREE.MathUtils.smoothstep(f.t, BREACH_END + 0.8, FLY_END + 0.6) * (1 - 0.7 * THREE.MathUtils.smoothstep(f.t, 11, this.cineLength()));
   }
 
@@ -199,7 +208,7 @@ export class FishingView {
 
   /** Lama cut scene: duyung paling panjang. */
   cineLength(): number {
-    return this.lifted ? 11 : 15;
+    return this.boss ? 12 : this.lifted ? 11 : 15;
   }
 
   get creature(): CreatureModel | null {
@@ -208,11 +217,15 @@ export class FishingView {
 
   /** Selama melawan, kamera tetap di bawah laut (setelah sambaran terlihat dari atas). */
   shot(f: FishingSystem): 'under' | 'surface' {
-    return f.phase === 'fight' && f.t >= DIVE_AT ? 'under' : 'surface';
+    return f.phase === 'fight' && !this.boss && f.t >= DIVE_AT ? 'under' : 'surface';
+  }
+
+  private get boss(): boolean {
+    return this.model?.category === 'boss';
   }
 
   private get lifted(): boolean {
-    return !!this.model && this.model.category !== 'mermaid';
+    return !!this.model && this.model.category !== 'mermaid' && !this.boss;
   }
 
   /** Panjang tampil saat digantung: ikan kecil sedikit diperbesar agar jelas. */
@@ -259,6 +272,10 @@ export class FishingView {
   cameraPose(f: FishingSystem): CameraPose | null {
     if (f.phase === 'idle') return null;
     const model = this.model;
+    if (model && this.boss) {
+      if (f.phase === 'fight') return this.bossFightPose(f);
+      if (f.phase === 'caught') return this.bossLimpPose(f.t);
+    }
     if (f.phase !== 'caught' || !model) {
       return { position: this.world(4.4, DECK_Y + 3.2, -0.6), target: this.world(0.4, 1.9, -7.5).lerp(this.bobberPos, 0.35), cut: 'wait' };
     }
@@ -321,7 +338,7 @@ export class FishingView {
 
   update(dt: number, time: number, f: FishingSystem): void {
     const fishing = f.phase !== 'idle';
-    this.catchShadow.visible = !!this.model && f.phase === 'caught' && !this.lifted && f.t > FLY_END - 0.2;
+    this.catchShadow.visible = !!this.model && f.phase === 'caught' && !this.lifted && !this.boss && f.t > FLY_END - 0.2;
     this.catchShadow.scale.setScalar(this.model ? this.model.length / 2.4 : 1);
     this.setBend(f.phase === 'fight' ? Math.min(f.tension / 100, 1) : 0);
     this.boat.updateWorldMatrix(true, false);
@@ -365,11 +382,115 @@ export class FishingView {
     pos.needsUpdate = true;
 
     let slow = 1;
-    if (this.model && f.phase === 'caught') {
+    if (this.model && this.boss && f.phase === 'fight') this.bossFight(dt, time, f, water);
+    else if (this.model && this.boss && f.phase === 'caught') this.bossLimp(time, f.t, water);
+    else if (this.model && f.phase === 'caught') {
       this.present(time, f.t, water);
       if (f.t < BREACH_END) slow = 0.35; // air ikut bergerak lambat
     }
     this.splash.update(dt * slow);
+  }
+
+  /** Titik boss di depan haluan; makin lelah makin terseret mendekat. */
+  private bossSpot(progress: number): THREE.Vector3 {
+    const len = this.model!.length;
+    return this.world(0, 0, -7 - len * (0.88 - progress * 0.0018));
+  }
+
+  /** Boss setengah terendam, menghadap perahu, meronta sekuat tenaga. */
+  private bossFight(dt: number, time: number, f: FishingSystem, water: (x: number, z: number) => number): void {
+    const model = this.model!;
+    const g = model.group;
+    this.group.add(g);
+    const len = model.length;
+    this.bossAge += dt;
+    this.bossRage += ((f.surging ? 1.35 : 0.75) - this.bossRage) * (1 - Math.exp(-dt * 5));
+    const rage = this.bossRage * (1 - f.progress * 0.003);
+    this.bossClock += dt * (0.55 + rage * 0.75);
+    const t = this.bossClock;
+    const rise = THREE.MathUtils.smoothstep(this.bossAge, 0, 1.3); // menyembul dari dalam
+    const lunge = Math.pow(Math.max(0, Math.sin(t * 1.9)), 4) * rage;
+    const at = this.bossSpot(f.progress);
+    const sea = water(at.x, at.z);
+    at.x += Math.sin(t * 2.6) * len * 0.07 * rage;
+    at.z += lunge * len * 0.12;
+    at.y = sea + (this.bossFloat + Math.sin(t * 3.7) * 0.05 + lunge * 0.09) * len - (1 - rise) * len * 0.75;
+    g.position.copy(at);
+    g.rotation.set(Math.sin(t * 2.3) * 0.12 * rage + lunge * 0.22,
+      this.boat.rotation.y + Math.PI + Math.sin(t * 3.1) * 0.26 * rage,
+      Math.sin(t * 4.3) * 0.17 * rage, 'YXZ');
+    model.update(t, rage, 'air');
+
+    // senar tunggal dari bawah layar ke mulut
+    g.updateMatrixWorld(true);
+    const mouth = g.localToWorld(model.mouth.clone());
+    const from = this.world(0.35, DECK_Y + 1.7, -7.6);
+    const pos = this.line.geometry.attributes.position;
+    for (let i = 0; i < LINE_POINTS; i++) {
+      const k = i / (LINE_POINTS - 1);
+      const shake = Math.sin(k * Math.PI) * Math.sin(time * 38 + k * 9) * 0.05 * rage;
+      pos.setXYZ(i, from.x + (mouth.x - from.x) * k + shake, from.y + (mouth.y - from.y) * k + shake, from.z + (mouth.z - from.z) * k);
+    }
+    pos.needsUpdate = true;
+    this.bobber.visible = this.rod.visible = this.fisherman.visible = false;
+    for (const ring of this.rings) ring.visible = false;
+    this.closeLight = this.world(0.35, 0, 1).sub(this.world(0, 0, 0));
+
+    // air bergolak di sekeliling badannya
+    const count = this.bossAge < 1.2 ? 40 : lunge > 0.5 || f.surging ? 12 : 3;
+    for (let i = 0; i < 3; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this.splash.emit(new THREE.Vector3(at.x + Math.cos(a) * len * 0.34, sea, at.z + Math.sin(a) * len * 0.3), count, 2.2, 4 + rage * 4);
+    }
+  }
+
+  private bossFightPose(f: FishingSystem): CameraPose {
+    const len = this.model!.length;
+    const position = this.world(0, DECK_Y + 2.4, -7.2);
+    const target = this.bossSpot(f.progress);
+    target.y = 1.6 + len * 0.09;
+    const shake = f.surging ? 0.16 : 0.03;
+    position.x += Math.sin(f.t * 43) * shake;
+    position.y += Math.sin(f.t * 57) * shake;
+    return { position, target, cut: 'boss' };
+  }
+
+  /** Kalah: terkulai di samping perahu, jauh lebih besar dari perahunya. */
+  private bossLimp(time: number, t: number, water: (x: number, z: number) => number): void {
+    const model = this.model!;
+    const g = model.group;
+    this.group.add(g);
+    const len = model.length;
+    this.fisherman.position.copy(STAND);
+    this.fisherman.visible = true;
+    this.fisherman.rotation.y = -Math.PI * 0.4; // memandangi tangkapannya
+    this.closeLight = this.world(-0.3, 0, -1).sub(this.world(0, 0, 0));
+    this.rod.visible = true;
+    for (const ring of this.rings) ring.visible = true;
+    const settle = THREE.MathUtils.smoothstep(t, 0, 3);
+    const at = this.world(this.bossSide(), 0, -3);
+    at.y = water(at.x, at.z) * 0.4 + len * (this.bossFloat + 0.1 - settle * 0.09) + Math.sin(time * 1.1) * 0.12;
+    g.position.copy(at);
+    // miring lemas, wajah setengah berpaling ke arah kamera
+    g.rotation.set(-0.1 * settle, this.boat.rotation.y + 0.55, -0.42 * settle + Math.sin(time * 0.9) * 0.025, 'YXZ');
+    model.update(time * 0.5, 0.1, 'lie');
+    if (t < 1.6) this.splash.emit(at.setY(0), 24, len * 0.4, 5);
+  }
+
+  private bossSide(): number {
+    return 3.2 + this.model!.length * 0.47;
+  }
+
+  private bossLimpPose(t: number): CameraPose {
+    const e = THREE.MathUtils.smoothstep(t, 0.5, this.cineLength());
+    const side = this.bossSide();
+    const angle = -0.55 + e * 0.85;
+    const radius = 27 - Math.sin(e * Math.PI) * 4;
+    const cx = side * 0.55, cz = -3;
+    const position = this.world(cx + Math.sin(angle) * radius, 7 + e * 5, cz - Math.cos(angle) * radius);
+    // setelah selesai, geser agar tidak tertutup kartu di kanan
+    const target = this.world(cx - (t >= this.cineLength() ? 6 : 0), 1.8, cz);
+    return { position, target, cut: 'bosslimp' };
   }
 
   /** Lompat dari air (slow motion), lalu digantung di tangan nelayan, atau (duyung) dibaringkan di dek. */
