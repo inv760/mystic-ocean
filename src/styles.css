@@ -178,3 +178,6 @@ button.gold, button.primary, button.active, .buy.price { border-image-source: ur
 .saweria p { font-size: 14px; line-height: 1.45; }
 .saweria button, .saweria-open { min-width: 190px; font-size: 15px; }
 .saweria-open { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: 10px; min-width: 0; }
+.saweria .row { flex-wrap: wrap; justify-content: center; align-items: center; }
+.saweria a.ig { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; border: 8px solid transparent; border-image: url(/img/ui/frame_blue.svg) 24 fill / 12px stretch; color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; text-shadow: 0 2px 2px #000c; }
+.saweria button { min-width: 0; }

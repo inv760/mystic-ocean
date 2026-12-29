@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Creature } from '../data/creatures';
 import { CreatureModel } from './creatureModel';
+import { DEFAULT_SWIM, SWIM, type Swim } from '../data/swim';
 
 // riak cahaya di pasir dan batu
 const CAUSTIC = `
@@ -41,6 +42,9 @@ export class AquariumScene {
   private time = { value: 0 };
   private clock = 0;
   private angle = 0;
+  private swim: Swim = DEFAULT_SWIM;
+  private beat = 0; // jam kibasan, melaju sesuai gaya renang
+  private aim = new THREE.Vector3();
   private drag: number | null = null;
   private look = 0;
   private bubbles: THREE.Points;
@@ -170,6 +174,9 @@ export class AquariumScene {
     const size = THREE.MathUtils.clamp(1.8 + creature.length[1] * 0.35, 2.1, 3.6);
     this.model = new CreatureModel(creature, size, true);
     this.angle = 0;
+    this.beat = 0;
+    this.aim.set(0, 0, 0);
+    this.swim = SWIM[creature.model!] ?? DEFAULT_SWIM;
     this.scene.add(this.model.group);
   }
 
@@ -178,21 +185,29 @@ export class AquariumScene {
     if (!model) return;
     const t = (this.clock += dt);
     this.time.value = t;
-    this.angle += dt * 0.42;
+    const swim = this.swim;
+    // lesatan: diam-diam biasa, sesekali menghentak cepat
+    const kick = swim.burst ? Math.pow(Math.max(0, Math.sin(t * (swim.every ?? 1.5))), 6) : 0;
+    const rush = 1 + (swim.burst ?? 0) * kick;
+    this.angle += dt * swim.speed * rush;
+    this.beat += dt * swim.tempo * (1 + Math.min(swim.burst ?? 0, 2) * kick * 0.4);
     // lintasan lonjong: menyamping, berbalik, mendekat dan menjauh
-    const path = (a: number) => new THREE.Vector3(Math.sin(a) * 2.3, -0.15 + Math.sin(a * 2.3) * 0.3, Math.cos(a) * 1.25 - 0.6);
+    const radius = swim.radius ?? 1;
+    const path = (a: number) => new THREE.Vector3(Math.sin(a) * 2.3 * radius,
+      swim.floor ?? -0.15 + Math.sin(a * 2.3) * 0.3, Math.cos(a) * 1.25 * radius - 0.6);
     const at = path(this.angle);
     const dir = path(this.angle + 0.05).sub(at).normalize();
     const pitch = Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
     const g = model.group;
     g.position.copy(at);
+    if (swim.bob) g.position.y += Math.sin(t * (swim.every ?? 1.4)) * swim.bob;
     if (model.isMermaid) {
       g.rotation.set(Math.PI / 2 - pitch - 0.35, Math.atan2(dir.x, dir.z), 0, 'YXZ');
       g.rotateY(-THREE.MathUtils.clamp(dir.x * 1.6, -1, 1) * 1.15);
     } else {
       g.rotation.set(pitch, Math.atan2(-dir.x, -dir.z), 0, 'YXZ');
     }
-    model.update(t * 0.8, 0.55, 'swim');
+    model.update(this.beat, swim.power * (1 + kick * 0.35), 'swim');
 
     const pos = this.bubbles.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -203,7 +218,9 @@ export class AquariumScene {
     this.weeds.forEach((w, i) => { w.rotation.z = Math.sin(t * 0.9 + i) * 0.13; });
 
     this.camera.position.set(Math.sin(this.look) * 5.2, 0.35, Math.cos(this.look) * 5.2 - 0.6);
-    this.camera.lookAt(at.x * 0.35, at.y * 0.4 - 0.2, -0.6);
+    // kamera mengikuti dengan lembut agar lesatan cepat terasa
+    this.aim.lerp(new THREE.Vector3(at.x * 0.35, at.y * 0.4 - 0.2, -0.6), 1 - Math.exp(-dt * 3));
+    this.camera.lookAt(this.aim);
   }
 
   resize(width: number, height: number): void {
