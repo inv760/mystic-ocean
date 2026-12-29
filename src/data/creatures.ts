@@ -62,6 +62,12 @@ export const CREATURES: Creature[] = [
   { ...c('big', 'biawak_naga', 'Naga Biawak Rawa', 'Epik', '#2f9aa8', 'Rawa Gelap', [1.8, 3.2], [100, 320]), model: 'biawak_naga' },
   { ...c('monster', 'naga_tanduk', 'Naga Tanduk Rawa', 'Legendaris', '#4a5a8a', 'Rawa Gelap', [2.5, 4.5], [250, 700]), model: 'naga_tanduk' },
   { ...c('monster', 'mulut_duri', 'Leviathan Mulut Duri', 'Mitos', '#7a7a60', 'Rawa Gelap', [3.5, 6], [800, 2200]), model: 'mulut_duri' },
+  { ...c('fish', 'sayap_prisma', 'Sayap Prisma', 'Epik', '#a85ac8', 'Rawa Gelap', [0.7, 1.4], [5, 30]), model: 'sayap_prisma' },
+  { ...c('fish', 'seribu_mata', 'Si Seribu Mata', 'Langka', '#b02a2a', 'Rawa Gelap', [0.8, 1.6], [8, 45]), model: 'seribu_mata' },
+  { ...c('monster', 'siren_lumut', 'Siren Lumut', 'Mitos', '#5a7a4a', 'Rawa Gelap', [2, 3.2], [90, 200]), model: 'siren_lumut' },
+  { ...c('monster', 'rahang_karang', 'Rahang Karang', 'Epik', '#8a8452', 'Rawa Gelap', [2, 3.5], [180, 500]), model: 'rahang_karang' },
+  { ...c('monster', 'lipan_laut', 'Lipan Rawa Raksasa', 'Legendaris', '#5a7a90', 'Rawa Gelap', [3, 5], [200, 600]), model: 'lipan_laut' },
+  { ...c('monster', 'naga_neon', 'Naga Neon Jurang', 'Legendaris', '#5a5ac0', 'Rawa Gelap', [2.5, 4.5], [300, 900]), model: 'naga_neon' },
   m('ocean', 'Samudra', 'Langka', '#1d9fb0', 'mermaid_biru'),
   m('sakura', 'Sakura', 'Epik', '#ef9ac0', 'mermaid_pink'),
   m('golden', 'Emas', 'Epik', '#e2b33a', 'mermaid_emas'),
@@ -71,7 +77,8 @@ export const CREATURES: Creature[] = [
 
 const NIGHT = new Set(['ikan_kaki', 'arwah_tulang', 'siput_kosmik', 'rahang_neon', 'belut_abyss', 'leviathan_muda',
   'siren_abyss', 'leviathan_merah', 'leviathan_zamrud', 'orca_palung', 'mermaid_shadow', 'mermaid_royal']);
-const SWAMP = new Set(['mas_mata_empat', 'rongga_lumut', 'mata_merah', 'pari_permata', 'biawak_naga', 'naga_tanduk', 'mulut_duri']);
+const SWAMP = new Set(['mas_mata_empat', 'rongga_lumut', 'mata_merah', 'pari_permata', 'biawak_naga', 'naga_tanduk', 'mulut_duri',
+  'sayap_prisma', 'seribu_mata', 'siren_lumut', 'rahang_karang', 'lipan_laut', 'naga_neon']);
 for (const x of CREATURES) {
   x.place = SWAMP.has(x.id) ? 'swamp' : NIGHT.has(x.id) ? 'night' : 'day';
   x.habitat = PLACES[x.place].name;

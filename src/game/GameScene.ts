@@ -14,6 +14,7 @@ import { MIRROR_LAYER, WaterMirror } from './WaterMirror';
 import { UnderwaterScene } from './UnderwaterScene';
 import { AquariumScene } from './AquariumScene';
 import { SwampDecor } from './SwampDecor';
+import { StrikeFX } from './StrikeFX';
 import { rodById } from '../data/shop';
 import { THEME } from './theme';
 import { mission } from '../data/missions';
@@ -69,6 +70,7 @@ export class GameScene {
   private gyro = new GyroSystem();
   private under = new UnderwaterScene();
   private decor = new SwampDecor();
+  private strike = new StrikeFX();
   private landed = true;
   private aquarium!: AquariumScene;
 
@@ -245,7 +247,9 @@ export class GameScene {
     else if (e === 'hooked') {
       const h = this.fishing.hooked!;
       view.onHooked(h.creature, h.length, h.weight);
-      this.haptic.play('surge');
+      this.strike.start();
+      this.audio.strike();
+      this.haptic.play('bite');
     }
     else if (e === 'surge' || e === 'attack' || e === 'strain') this.haptic.play(e);
     else if (e === 'caught' && c) {
@@ -327,8 +331,7 @@ export class GameScene {
       }
     }
     const fighting = this.fishing.phase === 'fight';
-    this.audio.setMode(this.aquarium.active ? 'tank' : this.paused ? 'surface' : fighting ? 'fight'
-      : this.fishing.phase === 'caught' && this.fishView.wet ? 'wet' : 'surface');
+    this.audio.setMode(this.aquarium.active ? 'tank' : !this.paused && fighting ? 'fight' : 'surface');
     if (this.aquarium.active) {
       this.aquarium.update(dt);
       this.renderer.render(this.aquarium.scene, this.aquarium.camera);
@@ -368,6 +371,8 @@ export class GameScene {
     } else {
       this.renderSurface();
     }
+    this.strike.update(this.paused ? 0 : dt);
+    this.strike.render(this.renderer);
 
     this.frames++;
     this.fpsClock += real;
@@ -414,6 +419,7 @@ export class GameScene {
     this.gyro.dispose();
     this.under.dispose();
     this.decor.dispose();
+    this.strike.dispose();
     this.aquarium.dispose();
     this.post?.dispose();
     this.mirror?.dispose();

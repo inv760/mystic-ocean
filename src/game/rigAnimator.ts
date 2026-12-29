@@ -36,6 +36,12 @@ export function rigAnimator(root: THREE.Object3D, mermaid: boolean, tailScale = 
     const a = k >= 1 ? 1 : 1 - Math.exp(-elapsed * 12 / lag);
     r.set(r.x + (x - r.x) * a, r.y + (y - r.y) * a, r.z + (z - r.z) * a);
   };
+  const jaw = bone('jaw');
+  const gape = jaw?.userData as { open: number; close: number } | undefined;
+  // open: 0 = terkatup, 1 = menganga (sudut negatif = rahang turun)
+  const mouth = (open: number) => {
+    if (gape) set('jaw', gape.close * (1 - open) - gape.open * open, 0, 0, 0.35);
+  };
   const arms = (side: 'P' | 'N', [x, out, fx, fz]: Arm) => {
     const sign = side === 'P' ? 1 : -1;
     set(`arm${side}`, x, 0, sign * (out - spread));
@@ -50,6 +56,8 @@ export function rigAnimator(root: THREE.Object3D, mermaid: boolean, tailScale = 
 
     if (!mermaid) {
       if (pose === 'hang') {
+        // megap-megap, sesekali menganga lebar saat mengamuk
+        mouth(Math.max(Math.pow(Math.max(0, Math.sin(t * 2.6)), 2), 0.5 + 0.5 * Math.sin(t * 7.5)));
         // menggelepar di ujung kail: sentakan keras bergantian dengan geliat pelan
         const jerk = 0.9 + Math.pow(Math.max(0, Math.sin(t * 2.6)), 2) * 1.3;
         [0.1, 0.2, 0.3, 0.42].forEach((a, i) => set(`spine${i + 1}`,
@@ -61,6 +69,7 @@ export function rigAnimator(root: THREE.Object3D, mermaid: boolean, tailScale = 
         set('finN', 0, -flap * 0.7, -flap * 0.4, 0.3);
         return;
       }
+      mouth(0.5 + 0.5 * Math.sin(t * (pose === 'swim' ? 5.5 : 4)));
       const w = pose === 'air' ? 10 : pose === 'swim' ? 8 : 6;
       // di dek/tangan: meronta dalam kedutan, bukan gelombang terus-menerus
       const burst = pose === 'deck' ? 0.35 + Math.pow(Math.max(0, Math.sin(t * 2.1)), 3) * 1.3 : 1;

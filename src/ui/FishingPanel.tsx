@@ -80,6 +80,7 @@ export default function FishingPanel({ state, bait, owned, onShop, onBait, onCas
         )}
       </div>
       {phase === 'bite' && <div className="bite">BITE!</div>}
+      {phase === 'fight' && <div className="strike">STRIKE!</div>}
       {phase === 'waiting' && <div className="pill toast">Menunggu ikan…</div>}
       {phase === 'idle' && message && <div className="pill toast">{message}</div>}
       {phase === 'fight' && (

@@ -7,6 +7,7 @@ import { CreatureModel, preloadCreature } from './creatureModel';
 import { createFisherHand } from './fisherHand';
 import { createFisherman, HAND } from './fisherman';
 import { CAST_TIME, type FishingSystem } from './FishingSystem';
+import { DIVE_AT } from './StrikeFX';
 import { SplashSystem } from './SplashSystem';
 import { waterHeight } from './waves';
 
@@ -205,9 +206,9 @@ export class FishingView {
     return this.model;
   }
 
-  /** Selama melawan, kamera tetap di bawah laut. */
+  /** Selama melawan, kamera tetap di bawah laut (setelah sambaran terlihat dari atas). */
   shot(f: FishingSystem): 'under' | 'surface' {
-    return f.phase === 'fight' ? 'under' : 'surface';
+    return f.phase === 'fight' && f.t >= DIVE_AT ? 'under' : 'surface';
   }
 
   private get lifted(): boolean {
@@ -225,11 +226,6 @@ export class FishingView {
 
   private get heavy(): boolean {
     return this.lifted && this.weight >= CRANE_KG;
-  }
-
-  /** Suara air mengikuti keadaan: tangkapan basah masih menetes. */
-  get wet(): boolean {
-    return !!this.model;
   }
 
   private get big(): boolean {
@@ -343,7 +339,9 @@ export class FishingView {
         const pull = f.progress / 100 * 0.55;
         x += (tip.x - x) * pull + Math.sin(time * (f.surging ? 7 : 2.2)) * (f.surging ? 1.2 : 0.5);
         z += (tip.z - z) * pull + Math.cos(time * 3.1) * 0.4;
-        if (Math.random() < (f.surging ? 0.6 : 0.1)) this.splash.emit(p, 8, 1.2, 3);
+        // semburan besar di pelampung saat ikan menyambar
+        if (f.t < 0.3) this.splash.emit(p, 30, 1.4, 5);
+        else if (Math.random() < (f.surging ? 0.6 : 0.1)) this.splash.emit(p, 8, 1.2, 3);
       }
       p.set(x, water(x, z) + (f.phase === 'bite' ? -0.2 + Math.sin(time * 25) * 0.1 : 0.04), z);
     }
@@ -351,6 +349,7 @@ export class FishingView {
     const showTackle = fishing && f.phase !== 'caught';
     this.bobber.visible = this.line.visible = showTackle;
     this.rod.visible = f.phase !== 'caught';
+    for (const ring of this.rings) ring.visible = this.rod.visible;
     const model = this.model;
     if (model && f.phase === 'idle') this.clearCreature();
     this.bobber.position.copy(p);
@@ -417,23 +416,12 @@ export class FishingView {
         this.lunges = count;
         if (t < this.cineLength() + 0.5) this.onLunge();
       }
-      if (rage > 0.3) this.splash.emit(end, 10, 0.4 + shown * 0.4, 1.5 + shown); // air terlempar dari badan
-      if (t > FLY_END) {
-        for (let i = Math.min(9, 2 + Math.round(shown)); i > 0; i--) {
-          this.splash.drip(end.x + (Math.random() - 0.5) * shown * 0.3, end.y + (Math.random() - 0.6) * shown * 0.8,
-            end.z + (Math.random() - 0.5) * shown * 0.3, Math.random() < 0.12);
-        }
-      }
     } else {
       this.fisherman.position.copy(ASIDE);
       this.fisherman.rotation.y = -Math.PI * 0.72;
       // telentang melintang di lantai papan, wajah ke atas
       end = this.world(BED.x, BED.y + len * 0.075, BED.z);
       endQ.setFromEuler(new THREE.Euler(-Math.PI / 2, yaw + Math.PI / 2, 0, 'YXZ'));
-      if (t > FLY_END + 1.5 && Math.random() < 0.7) {
-        // sisa air masih mengalir dari kulit dan sisik
-        this.splash.drip(end.x + (Math.random() - 0.5) * len * 0.8, end.y + 0.12, end.z + (Math.random() - 0.5) * 0.5, false);
-      }
     }
 
     g.position.lerpVectors(leap, end, k);
@@ -446,11 +434,6 @@ export class FishingView {
 
     const at = new THREE.Vector3(this.spot.x, sea, this.spot.z);
     if (t < 2.2) this.splash.emit(at, Math.round((t < 1 ? 26 : 9) * Math.min(1, 0.3 + len * 0.3)), 0.8 + len * 0.7, (t < 1 ? 4 : 2.2) + len * 1.4);
-    if (t < FLY_END + (this.lifted ? 0 : 1.5)) {
-      // air menetes dan memercik dari badan
-      const drip = g.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * len * 0.5, (Math.random() - 0.7) * len * 0.5, (Math.random() - 0.5) * len * 0.5));
-      this.splash.emit(drip, 5, 0.7, 0.8);
-    }
   }
 
   private showHand(on: boolean, hook: THREE.Vector3, dir: THREE.Vector3): void {
