@@ -168,6 +168,8 @@ export class UnderwaterScene {
   private goal = new THREE.Vector3();
   private velocity = new THREE.Vector3();
   private face = new THREE.Vector3(1, 0, 0);
+  private swimClock = 0;
+  private tempo = 1.2;
   private dash = 0;
   private side = 1;
   private follow = new THREE.Vector2(); // posisi kamera
@@ -342,7 +344,10 @@ export class UnderwaterScene {
       g.rotation.set(pitch, Math.atan2(-dir.x, -dir.z), Math.sin(time * 18) * 0.12, 'YXZ');
     }
     g.position.copy(at);
-    model.update(time * (speed > 3 ? 2 : 1.3), Math.min(1.4, 0.7 + speed * 0.12), 'swim');
+    // tempo renang berubah halus: makin cepat melesat, makin cepat kibasan
+    this.tempo += ((speed > 3 ? 1.8 : 1.2) - this.tempo) * (1 - Math.exp(-dt * 3));
+    this.swimClock += dt * this.tempo;
+    model.update(this.swimClock, Math.min(1.4, 0.7 + speed * 0.12), 'swim');
 
     // senar dari permukaan ke mulut
     const mouth = at.clone().addScaledVector(dir, big * 0.42);

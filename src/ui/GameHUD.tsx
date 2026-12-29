@@ -28,11 +28,11 @@ export default function GameHUD({ data, paused, onPause, onSettings, onCamera, o
       </div>
       <div className="top-right">
         <span className="pill">⏱ {Math.abs(data.speed * 1.94).toFixed(1)} knot · {data.fps} FPS</span>
-        <button onClick={onPlaces} disabled={fishing}>Peta</button>
-        <button onClick={onShop} disabled={fishing}>Toko</button>
-        <button onClick={onCollection}>Koleksi</button>
-        <button onClick={onCamera}>Kamera</button>
-        <button onClick={onSettings}>Setelan</button>
+        <button onClick={onPlaces} disabled={fishing}><i>🗺️</i>Peta</button>
+        <button className="gold" onClick={onShop} disabled={fishing}><i>🎣</i>Toko</button>
+        <button onClick={onCollection}><i>📖</i>Koleksi</button>
+        <button onClick={onCamera}><i>📷</i>Kamera</button>
+        <button onClick={onSettings}><i>⚙️</i>Setelan</button>
         <button className="round" onClick={onPause} aria-label="Jeda">{paused ? '▶' : '❚❚'}</button>
       </div>
       {!fishing && <Joystick onGrab={onGrab} />}

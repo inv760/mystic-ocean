@@ -92,17 +92,12 @@ button.active, button.primary { background: linear-gradient(#2fa8ff, #0b62c4); }
 .art-play { top: 53.4%; height: 14.2%; animation: glow 1.6s ease-in-out infinite alternate; }
 .art-setting { left: 36.6% !important; width: 26.4% !important; top: 70.8%; height: 11.4%; }
 @keyframes glow { from { box-shadow: 0 0 6px 0 #fff3; } to { box-shadow: 0 0 34px 8px #ffe58acc; } }
-.places { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px; background: linear-gradient(#04213cee, #04101ffa), url(./img/menu.webp) center / cover; }
-.places-logo { height: 26vh; mix-blend-mode: screen; -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); mask-image: radial-gradient(closest-side, #000 72%, transparent); }
+.places { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; background: linear-gradient(#04213cd9, #04101ff5), url(/img/menu.webp) center / cover; }
+.places-logo { height: 22vh; mix-blend-mode: screen; -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); mask-image: radial-gradient(closest-side, #000 72%, transparent); }
 .places-back { position: absolute; top: 10px; left: max(12px, env(safe-area-inset-left)); }
-.places-row { display: flex; gap: 10px; width: min(940px, 96vw); }
-.place { flex: 1; min-width: 0; height: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 18px; border: 3px solid #f4c33c; font-size: 12px; font-weight: 500; }
-.place b { font-size: 16px; }
-.place.day { background: linear-gradient(#2f9fe0, #0d5f9e); }
-.place.night { background: linear-gradient(#1b2450, #070b1c); border-color: #6c8bff; }
-.place-fish { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-.place-fish img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
-.place-fish img.unknown { filter: grayscale(1) brightness(0.8); opacity: 0.55; }
+.places-title { font: italic 900 clamp(18px, 6vh, 30px) Georgia, serif; color: #ffe08a; text-shadow: 0 2px 0 #6b3d00, 0 0 18px #ff9d00aa; }
+.places-row { display: flex; gap: 14px; width: min(860px, 94vw); }
+.places-note { font: italic 600 clamp(12px, 3.6vh, 15px) Georgia, serif; color: #cfefff; text-shadow: 0 1px 4px #000; margin-top: 4px; }
 .mission { position: fixed; top: 62px; left: 46%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 4px 12px 6px 6px; border-radius: 14px; background: #04182bcc; border: 1px solid #f4c33c88; font-size: 11px; pointer-events: none; white-space: nowrap; }
 .mission img { width: 46px; height: 35px; object-fit: contain; }
 .mission div { display: flex; flex-direction: column; }
@@ -112,7 +107,6 @@ button.active, button.primary { background: linear-gradient(#2fa8ff, #0b62c4); }
 .notice { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); z-index: 9; padding: 10px 22px; border-radius: 16px; background: #0b3a22ee; border: 2px solid #7dff9a; font-weight: 800; font-size: 20px; white-space: nowrap; pointer-events: none; }
 .tabs { display: flex; gap: 8px; margin-bottom: 8px; }
 
-.place.swamp { background: linear-gradient(#24423a, #07130f); border-color: #7fb06a; }
 .places-shop { position: absolute; top: 10px; right: max(12px, env(safe-area-inset-right)); }
 .baits button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 62px; height: auto; padding: 3px 6px 5px; font-size: 11px; }
 .baits img { width: 34px; height: 34px; flex: none; object-fit: cover; border-radius: 50%; }
@@ -145,3 +139,42 @@ button.active, button.primary { background: linear-gradient(#2fa8ff, #0b62c4); }
   75% { opacity: 1; }
   100% { transform: scale(1.35); opacity: 0; filter: blur(8px); }
 }
+
+/* ── bingkai emas berukir, serasi dengan tombol Play/Setting di menu ── */
+button, .pill, .panel, .item, .card, .mission, .tank-info, .notice {
+  border-style: solid; border-color: transparent; border-image: url(/img/ui/frame_blue.svg) 24 fill / 12px stretch;
+  background: none; border-radius: 0; box-shadow: none; }
+button { border-width: 8px; min-height: 44px; padding: 0 8px; text-shadow: 0 2px 2px #000c; filter: drop-shadow(0 3px 3px #0008); cursor: pointer; }
+button:active { transform: translateY(2px); filter: brightness(1.2); }
+button:disabled { filter: grayscale(0.6) brightness(0.75); }
+button.gold, button.primary, button.active, .buy.price { border-image-source: url(/img/ui/frame_gold.svg); background: none; color: #fff; }
+.pill { border-width: 7px; padding: 1px 8px; border-image-source: url(/img/ui/frame_dark.svg); border-image-width: 11px; color: #ffefc2; }
+.panel, .item, .card, .mission, .tank-info { border-image-source: url(/img/ui/frame_dark.svg); }
+.panel { border-width: 14px; border-image-width: 20px; padding: 8px 16px; filter: drop-shadow(0 6px 10px #000a); }
+.item { border-width: 10px; border-image-width: 14px; padding: 2px 4px; }
+.item.on { border-image-source: url(/img/ui/frame_blue.svg); box-shadow: none; filter: drop-shadow(0 0 8px #ffd34d); }
+.card { border-width: 9px; padding: 2px; background: none; }
+.mission { border-width: 8px; border-image-width: 11px; padding: 0 6px 0 2px; }
+.tank-info { border-width: 9px; padding: 0 8px; }
+.notice { border-image-source: url(/img/ui/frame_gold.svg); border-width: 12px; border-image-width: 16px; padding: 2px 16px; }
+.top-right button { border: 8px solid transparent; border-image: url(/img/ui/frame_blue.svg) 24 fill / 12px stretch; background: none; box-shadow: none; min-height: 46px; min-width: 52px; padding: 0 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 800 10px system-ui; color: #ffefc2; }
+.top-right button.gold { border-image-source: url(/img/ui/frame_gold.svg); }
+.top-right button i { font-style: normal; font-size: 15px; line-height: 1.1; }
+.top-right button.round { width: 50px; padding: 0; font-size: 14px; }
+.top-right { gap: 5px; }
+.radar { border: 4px double #ffd45a; box-shadow: 0 0 0 2px #5a3408, 0 0 14px #ffb42e99, inset 0 0 14px #1e90ff; }
+/* tombol berbentuk khusus tetap tanpa bingkai */
+.art button, .orb, .reel, .place { border-image: none; filter: none; }
+.art button { border: 0; border-radius: 40px; }
+.orb { border: 4px solid #ffd45a; border-radius: 50%; background: radial-gradient(circle, #16324f 0 46%, #ffe9a8 50%, #b8741a 60%, #0d3560 66%); box-shadow: 0 0 0 3px #5a3408, 0 0 24px #ffb42e; }
+.reel { border: 0; }
+.place { flex: 1; min-width: 0; height: auto; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0 0 6px; border: 4px solid #ffcf4a; border-radius: 18px; overflow: hidden; background: linear-gradient(#1757a8, #0a2046); box-shadow: 0 0 0 3px #5a3408, inset 0 0 0 2px #fff3b0, 0 8px 20px #000b; }
+.place img { width: 100%; height: 34vh; object-fit: cover; border-bottom: 3px solid #ffcf4a; margin-bottom: 4px; pointer-events: none; }
+.place b { font: italic 900 clamp(16px, 5.4vh, 24px) Georgia, serif; color: #ffe08a; text-shadow: 0 2px 0 #5a3408, 0 0 10px #000; }
+.place span { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #cfefff; }
+.saweria { z-index: 9; }
+.saweria .panel { width: min(520px, 90vw); gap: 8px; }
+.saweria h2 { font: italic 900 24px Georgia, serif; color: #ffe08a; text-shadow: 0 2px 0 #6b3d00; }
+.saweria p { font-size: 14px; line-height: 1.45; }
+.saweria button, .saweria-open { min-width: 190px; font-size: 15px; }
+.saweria-open { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: 10px; min-width: 0; }

@@ -15,6 +15,7 @@ import { loadSave, writeSave, type Quality } from './storage/saveSystem';
 import GameHUD from './ui/GameHUD';
 import MainMenu from './ui/MainMenu';
 import Settings from './ui/Settings';
+import Saweria from './ui/Saweria';
 
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -32,6 +33,7 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [paused, setPaused] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [saweria, setSaweria] = useState(true);
   const [error, setError] = useState('');
   const [collection, setCollection] = useState(false);
   const [viewing, setViewing] = useState<Creature | null>(null);
@@ -143,8 +145,9 @@ export default function App() {
     <>
       <canvas ref={canvas} className="game" />
       {error && <div className="overlay"><p>{error}</p></div>}
-      {!error && screen_ === 'menu' && <MainMenu onPlay={play} onSettings={() => { audio.current.start(); setSettings(true); }} />}
-      {screen_ === 'places' && <Places catches={profile.catches} missions={missions} onPick={choose} onBack={() => setScreen('menu')} onShop={openShop} />}
+      {!error && screen_ === 'menu' && <MainMenu onPlay={play} onSettings={() => { audio.current.start(); setSettings(true); }} onSaweria={() => setSaweria(true)} />}
+      {!error && saweria && screen_ === 'menu' && <Saweria onClose={() => setSaweria(false)} />}
+      {screen_ === 'places' && <Places onPick={choose} onBack={() => setScreen('menu')} onShop={openShop} />}
       {started && !fishing.cine && !viewing && !collection && fishing.phase !== 'fight' && <MissionBar place={place} progress={missions[place]} />}
       {notice && <div className="notice">{notice}</div>}
       {started && !fishing.cine && !viewing && (

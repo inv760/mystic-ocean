@@ -25,6 +25,10 @@ export function rigAnimator(root: THREE.Object3D, mermaid: boolean, tailScale = 
   // model yang lengannya sudah terbuka saat diam dirapatkan dulu sebesar bukaannya
   const elbow = bone('foreP')?.position;
   const spread = elbow ? Math.max(0, Math.atan2(Math.abs(elbow.x), -elbow.y) - 0.2) : 0;
+  // sudut lengan saat diam (0 = lurus ke bawah), dicatat di model duyung
+  const rest = (name: string) => (bone(name)?.userData.rest as number | undefined) ?? 0;
+  let phase: number | null = null; // fase gelombang renang; diakumulasi agar tidak meloncat saat tempo berubah
+  let lastT = 0;
   let last = 0;
   let k = 1; // porsi menuju pose sasaran pada frame ini
   let elapsed = 0;
@@ -96,9 +100,10 @@ export function rigAnimator(root: THREE.Object3D, mermaid: boolean, tailScale = 
       const breath = Math.sin(t * 2.4);
       const [lift, turn, tilt] = mix(from.head, to.head, e);
       // ekor mengibas di lantai papan, sesekali terangkat lalu menepuk
-      const sway = [0.07, 0.16, 0.28, 0.45];
+      const sway = [0.03, 0.045, 0.065, 0.085, 0.11, 0.13, 0.16, 0.2];
       const flick = Math.pow(Math.max(0, Math.sin(t * 2.1)), 3);
-      sway.forEach((a, n) => set(`tail${n + 1}`, -flick * 0.16 * n * tailScale, 0, Math.sin(t * 3.3 - n * 0.85) * a * tailScale));
+      sway.forEach((a, n) => set(`tail${n + 1}`, -flick * 0.055 * n * tailScale, 0, Math.sin(t * 3.3 - n * 0.45) * a * tailScale));
+      set('root', 0);
       set('spine', breath * 0.025, turn * 0.08);
       set('chest', breath * 0.05 + lift * 0.12, turn * 0.15, 0, 1.5);
       set('neck', lift * 0.35, turn * 0.45, tilt * 0.4);
@@ -110,20 +115,33 @@ export function rigAnimator(root: THREE.Object3D, mermaid: boolean, tailScale = 
       return;
     }
 
-    // ekor: gelombang merambat dari pinggul ke sirip, makin ke ujung makin lebar
-    const w = pose === 'air' ? 5.5 : pose === 'swim' ? 4.6 : 2.6;
-    [0.2, 0.3, 0.42, 0.55].forEach((a, i) => set(`tail${i + 1}`, Math.sin(t * w - i * 0.9) * a * strength * tailScale));
-    set('spine', Math.sin(t * w + 1) * 0.12 * strength, Math.sin(t * w * 0.5) * 0.08);
-    set('chest', Math.sin(t * w + 1.9) * 0.09 * strength, Math.sin(t * 0.9) * 0.14);
-    set('neck', -Math.sin(t * w + 1.9) * 0.08, Math.sin(t * 0.7) * 0.18);
-    set('head', Math.sin(t * 1.6) * 0.1, Math.sin(t * 0.7 - 0.6) * 0.22, Math.sin(t * 0.8) * 0.12);
-    hair(pose === 'swim' ? 0.2 : 0.08, 0.14);
+    // berenang: satu gelombang utuh merambat dari dada sampai ujung sirip, makin ke ujung makin lebar
+    const w = pose === 'air' ? 4.8 : pose === 'swim' ? 3.9 : 2.4;
+    const dt = Math.min(Math.max(t - lastT, 0), 0.1);
+    lastT = t;
+    phase = phase === null ? t * w : phase + dt * w;
+    const ph = phase;
+    const power = Math.min(Math.max(strength, 0.6), 1.2);
+    [0.09, 0.11, 0.135, 0.16, 0.19, 0.22, 0.26, 0.3].forEach((a, i) => set(`tail${i + 1}`,
+      Math.sin(ph - i * 0.5) * a * power * tailScale,
+      Math.sin(ph * 0.5 - i * 0.4) * 0.035 * tailScale, // sirip memuntir pelan
+      Math.sin(ph * 0.5 - i * 0.5) * a * 0.45 * tailScale)); // liukan menyamping
+    set('root', Math.sin(ph + 1.5) * 0.07 * power, 0, Math.sin(ph * 0.5 + 0.6) * 0.04);
+    const spine = Math.sin(ph + 0.8) * 0.1 * power, chest = Math.sin(ph + 1.5) * 0.08 * power;
+    set('spine', spine, Math.sin(ph * 0.5) * 0.05, Math.sin(ph * 0.5 + 0.9) * 0.05);
+    set('chest', chest, Math.sin(ph * 0.5 + 0.7) * 0.07);
+    // leher dan kepala mengimbangi badan supaya wajahnya tenang dan anggun
+    set('neck', -(spine + chest) * 0.45, Math.sin(t * 0.7) * 0.08);
+    set('head', -(spine + chest) * 0.4, Math.sin(t * 0.7 - 0.6) * 0.1, Math.sin(t * 0.8) * 0.07);
+    hair(pose === 'swim' ? 0.16 : 0.08, 0.12);
 
-    for (const [side, phase] of [['P', 0], ['N', Math.PI]] as const) {
-      const s = Math.sin(t * 2.6 + phase), lagged = Math.sin(t * 2.6 + phase - 1.1);
-      if (pose === 'swim') arms(side, [-0.7 - s * 0.75, 0.3 + lagged * 0.22, -0.55 - lagged * 0.5, 0]); // mengayuh bergantian
-      else if (pose === 'air') arms(side, [-0.45 - s * 0.35, 0.62 + lagged * 0.18, -0.5 - lagged * 0.4, 0]); // membentang
-      else arms(side, [-0.2 - s * 0.18, 0.12, -0.5 - lagged * 0.3, 0.05]);
+    // tangan lurus di sisi badan, hanya ikut mengalun sangat halus
+    for (const [side, offset] of [['P', 0], ['N', 0.5]] as const) {
+      const sign = side === 'P' ? 1 : -1;
+      const out = (pose === 'air' ? 0.16 : 0.07) + Math.sin(ph - 0.4 + offset) * 0.025;
+      const swing = 0.1 + Math.sin(ph + offset) * 0.07;
+      set(`arm${side}`, swing, 0, sign * (out - rest(`arm${side}`)), 1.5);
+      set(`fore${side}`, Math.sin(ph - 0.8 + offset) * 0.06, 0, -sign * (rest(`fore${side}`) - rest(`arm${side}`)), 1.8);
     }
   };
 }
