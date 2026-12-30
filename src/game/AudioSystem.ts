@@ -61,7 +61,6 @@ export class AudioSystem {
     void this.load();
     this.chords();
     this.timers.push(window.setInterval(() => this.chords(), 6000));
-    this.timers.push(window.setInterval(() => this.place !== 'day' && Math.random() < 0.3 && this.moan(), 5000));
     this.timers.push(window.setInterval(() => this.place !== 'day' && Math.random() < 0.35 && this.creak(), 3700));
     this.timers.push(window.setInterval(() => this.place === 'day' && Math.random() < 0.35 && this.gull(), 4000));
     this.timers.push(window.setInterval(() => this.place === 'swamp' && this.critters(), 1700));
@@ -156,12 +155,12 @@ export class AudioSystem {
     src.start();
   }
 
-  /** Raungan makhluk besar; diberi jeda agar tidak bertumpuk. */
+  /** Raungan, hanya untuk boss; diberi jeda agar tidak bertumpuk. */
   private roar(weight: number, delay = 0): void {
     const now = this.ctx?.currentTime ?? 0;
     if (now - this.lastRoar < 3.5) return;
     this.lastRoar = now;
-    this.play(this.any('monster', 6), 0.85, weight >= 600 ? 0.82 : 1, delay);
+    this.play(this.any('monster', 6), 0.85, weight >= 14000 ? 0.85 : 1, delay);
   }
 
   /** Suara ikan biasa untuk tangkapan kecil. */
@@ -170,9 +169,9 @@ export class AudioSystem {
   }
 
   /** Meronta: kibasan basah, ditambah suara makhluknya. */
-  flop(weight: number, big: boolean): void {
+  flop(weight: number, boss: boolean): void {
     this.slap(weight);
-    if (big) this.roar(weight);
+    if (boss) this.roar(weight);
     else this.chirp();
   }
 
@@ -275,13 +274,6 @@ export class AudioSystem {
     this.place = place;
   }
 
-  /** Lenguhan panjang dari kedalaman. */
-  private moan(): void {
-    const base = 150 + Math.random() * 90;
-    this.tone(base, 3.6, 0.09, { slide: base * 0.55, attack: 1.3, to: this.echo });
-    this.tone(base * 1.02, 3.6, 0.05, { slide: base * 0.5, attack: 1.6, to: this.echo });
-  }
-
   /** Derit kayu dan besi kapal. */
   private creak(): void {
     const base = 70 + Math.random() * 50;
@@ -299,18 +291,18 @@ export class AudioSystem {
     }
   }
 
-  /** big: makhluk besar atau monster (bersuara raungan, bukan suara ikan). */
-  event(e: FishEvent, legendary: boolean, big: boolean, weight = 1): void {
+  /** Raungan hanya milik boss; makhluk lain bersuara ikan biasa. */
+  event(e: FishEvent, legendary: boolean, boss: boolean, weight = 1): void {
     if (e === 'cast') this.noise(0.6, 0.18, 500, 3500, { type: 'bandpass', attack: 0.2 });
     else if (e === 'splash') this.tone(420, 0.15, 0.2, { slide: 160 });
     else if (e === 'nibble') this.tone(520, 0.12, 0.2, { slide: 240 });
     else if (e === 'bite') { this.tone(988, 0.35, 0.22); this.tone(1319, 0.5, 0.2, { delay: 0.12 }); }
-    else if (e === 'hooked') { if (big) this.roar(weight, 0.8); }
-    else if (e === 'surge' || e === 'attack') this.flop(weight, big);
+    else if (e === 'hooked') { if (boss) this.roar(weight, 0.8); }
+    else if (e === 'surge' || e === 'attack') this.flop(weight, boss);
     else if (e === 'strain') this.tone(180 + Math.random() * 60, 0.12, 0.09, { type: 'sawtooth', slide: 330 });
     else if (e === 'caught') {
       this.fanfare(legendary);
-      if (big) { this.lastRoar = -9; this.roar(weight); }
+      if (boss) { this.lastRoar = -9; this.roar(weight); }
     } else if (e === 'lost') this.tone(300, 0.5, 0.18, { type: 'triangle', slide: 110 });
   }
 

@@ -18,7 +18,6 @@ export const LORE: Record<string, string> = {
   rahang_neon: 'Jangan ikuti cahaya hijau. Di belakang cahaya itu ada gigi, dan di belakang gigi itu ada sunyi.',
   belut_abyss: 'Panjangnya lebih dari perahuku. Ia melingkari kami dua kali, menunggu lentera padam.',
   leviathan_muda: 'Masih anak-anak. Yang membuatku takut: induknya belum naik.',
-  siren_abyss: 'Ia menirukan suara istriku. Persis. Sampai ke caranya memanggil namaku saat marah.',
   leviathan_merah: 'Air di sekitarnya mendidih. Ia tidak marah, ia hanya bangun terlalu cepat.',
   leviathan_zamrud: 'Lumut di punggungnya lebih tua dari peta. Ada tiang kapal tertancap di sana. Kapalku?',
   orca_palung: 'Pemangsa yang dimangsa tak seorang pun. Kalau laut tiba-tiba hening, ia sudah tepat di bawahmu.',
@@ -31,15 +30,15 @@ export const LORE: Record<string, string> = {
   mulut_duri: 'Rawa surut sejengkal saat ia kutarik. Bayangkan sebesar apa perutnya.',
   sayap_prisma: 'Dua sayapnya membentang saat diangkat. Ia tidak mencoba kabur. Ia mencoba membawa perahuku pergi.',
   seribu_mata: 'Kuhitung matanya dua puluh tiga. Besok paginya kuhitung lagi: dua puluh empat.',
+  peri_kelopak: 'Bunga di badannya tidak pernah layu. Yang layu justru semua yang ada di dekat emberku.',
+  panah_besi: 'Seseorang memanahnya seratus tahun lalu. Sejak itu keduanya berenang bersama.',
+  ikan_telur: 'Ia belum selesai menetas dan sudah sebesar ini. Aku tidak ingin bertemu induknya.',
+  hantu_mata: 'Matanya tidak berkedip, tidak memantulkan lampuku. Di dalamnya lampuku tidak pernah kembali.',
+  taring_zamrud: 'Ototnya keras seperti tambang basah. Ia tidak meronta, ia memilih kapan akan meronta.',
   siren_lumut: 'Wajahnya terpejam sejak kutarik. Jangan bangunkan. Terakhir kali ia membuka mata, aku lupa nama anakku.',
   rahang_karang: 'Kukira batu karang. Batu karang tidak menjulurkan lidah sebanyak itu.',
   lipan_laut: 'Aku menghitung kakinya sampai lima puluh, lalu sadar ujungnya masih di dalam air.',
   naga_neon: 'Cahaya ungunya indah dari jauh. Dari dekat kau baru sadar cahaya itu berdenyut mengikuti jantungmu.',
-  mermaid_ocean: 'Ia bertanya apakah daratan masih ada. Aku bilang masih. Ia tampak kecewa.',
-  mermaid_sakura: 'Muncul hanya saat kelopak bunga hanyut di laut, padahal tak ada pohon sejauh seratus mil.',
-  mermaid_golden: 'Penjaga gerbang Atlantis. Gerbangnya sudah runtuh, tapi tak ada yang memberitahunya.',
-  mermaid_shadow: 'Bayangannya tertinggal di dek setelah ia pergi. Masih ada sampai pagi.',
-  mermaid_royal: 'Ratu tidak pernah terpancing tanpa sengaja. Kalau ia di kapalmu, ia yang memilihmu.',
 };
 
 /** Jumlah jenis tersimpan untuk membuka halaman terakhir. */

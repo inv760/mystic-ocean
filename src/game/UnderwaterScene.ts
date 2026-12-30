@@ -336,13 +336,7 @@ export class UnderwaterScene {
     const dir = this.face;
     const flat = Math.hypot(dir.x, dir.z);
     const pitch = Math.atan2(dir.y, flat);
-    if (model.isMermaid) {
-      // badan searah renang, diputar pada sumbunya agar wajah menghadap kamera
-      g.rotation.set(Math.PI / 2 - pitch, Math.atan2(dir.x, dir.z), 0, 'YXZ');
-      g.rotateY(-THREE.MathUtils.clamp(dir.x * 2.5, -1, 1) * 1.15);
-    } else {
-      g.rotation.set(pitch, Math.atan2(-dir.x, -dir.z), Math.sin(time * 18) * 0.12, 'YXZ');
-    }
+    g.rotation.set(pitch, Math.atan2(-dir.x, -dir.z), Math.sin(time * 18) * 0.12, 'YXZ');
     g.position.copy(at);
     // tempo renang berubah halus: makin cepat melesat, makin cepat kibasan
     this.tempo += ((speed > 3 ? 1.8 : 1.2) - this.tempo) * (1 - Math.exp(-dt * 3));

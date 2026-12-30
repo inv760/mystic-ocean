@@ -20,21 +20,18 @@ import { THEME } from './theme';
 import { mission } from '../data/missions';
 import type { HapticSystem } from './HapticSystem';
 import type { AudioSystem } from './AudioSystem';
-import { BOSS_EVERY, BOSS_REST, BOSS_RETRY, bossOf, type Bait, type Creature, type Place } from '../data/creatures';
+import { FishSpots, type Spot } from './FishSpots';
+import { BOSS_CHANCE, BOSS_MISSIONS, bossOf, type Bait, type Creature, type Place } from '../data/creatures';
 
-export interface Telemetry { x: number; z: number; heading: number; speed: number; fps: number }
+export interface Telemetry { x: number; z: number; heading: number; speed: number; fps: number; spots: { x: number; z: number }[]; onSpot: boolean }
 
 export interface FishingState {
   phase: Phase; tension: number; progress: number; surging: boolean; message: string; result: Catch | null;
   /** pengambilan gambar aktif dan apakah cut scene masih berjalan */
   shot: 'surface' | 'under'; cine: boolean;
-  /** tangkapan lagi sampai boss muncul (0 = sedang menunggu) */
-  bossIn: number;
 }
 
-/** Makhluk besar bersuara seperti monster; duyung tidak. */
-const isBig = (c: Creature, weight: number) =>
-  c.category === 'big' || c.category === 'monster' || c.category === 'boss' || (c.category !== 'mermaid' && weight >= 100);
+const missionsDone = () => Object.values(loadSave().missions).reduce((a, m) => a + m.level, 0);
 
 export class GameScene {
   paused = false;
@@ -73,8 +70,9 @@ export class GameScene {
   private under = new UnderwaterScene();
   private decor = new SwampDecor();
   private strike = new StrikeFX();
-  private bossCount = loadSave().bossCount;
-  private fought = false;
+  private spots!: FishSpots;
+  /** gerombolan tempat lemparan terakhir */
+  private spot?: Spot;
   private landed = true;
   private aquarium!: AquariumScene;
 
@@ -99,13 +97,14 @@ export class GameScene {
     this.sky.onReady = () => this.refreshSky();
     this.boat = new BoatController(save.boat.x, save.boat.z, save.boat.heading);
     this.view = new CameraController(this.camera, canvas);
+    this.spots = new FishSpots(save.boat.x, save.boat.z);
     this.aquarium = new AquariumScene(canvas);
     this.fishView = new FishingView(this.boat.group);
     this.setRod(save.rod);
     this.fishView.onLunge = () => {
       this.haptic.play('surge');
       const h = this.fishing.hooked;
-      if (h) this.audio.flop(h.weight, isBig(h.creature, h.weight));
+      if (h) this.audio.flop(h.weight, h.creature.category === 'boss');
     };
 
     this.fill.position.set(0.4, 0.5, 1);
@@ -126,6 +125,7 @@ export class GameScene {
       this.ambient,
       this.fishView.group,
       this.decor.group,
+      this.spots.group,
       this.fill,
     );
 
@@ -200,19 +200,11 @@ export class GameScene {
     this.boat.speed = 0;
     this.view.reset();
     const save = loadSave();
-    const boss = this.bossIn === 0 ? bossOf(this.place) : undefined;
-    this.fought = false;
-    this.fishing.cast(bait, save.catches, this.place, mission(this.place, save.missions[this.place].level).target.id, rodById(save.rod), boss);
+    this.spot = this.spots.at(this.boat.x, this.boat.z);
+    // boss datang tak terduga, hanya di atas gerombolan ikan dan setelah cukup banyak misi
+    const boss = this.spot && missionsDone() - save.bossMark >= BOSS_MISSIONS && Math.random() < BOSS_CHANCE ? bossOf(this.place) : undefined;
+    this.fishing.cast(bait, save.catches, this.place, mission(this.place, save.missions[this.place].level).target.id, rodById(save.rod), boss, !!this.spot);
     this.publish();
-  }
-
-  private get bossIn(): number {
-    return Math.max(0, BOSS_EVERY - this.bossCount[this.place]);
-  }
-
-  private countBoss(value: number): void {
-    this.bossCount = { ...this.bossCount, [this.place]: value };
-    writeSave({ bossCount: this.bossCount });
   }
 
   reel(on: boolean): void {
@@ -235,7 +227,7 @@ export class GameScene {
   private publish(): void {
     const { phase, tension, progress, surging, message, result, t } = this.fishing;
     const cine = phase === 'caught' && t < this.fishView.cineLength();
-    this.onFishing({ phase, tension, progress, surging, message, result, shot: this.fishView.shot(this.fishing), cine, bossIn: this.bossIn });
+    this.onFishing({ phase, tension, progress, surging, message, result, shot: this.fishView.shot(this.fishing), cine });
   }
 
   /** Lewati cut scene. */
@@ -255,10 +247,9 @@ export class GameScene {
     const hooked = this.fishing.hooked;
     const weight = hooked?.weight ?? 1;
     const boss = c?.category === 'boss';
-    if (e === 'hooked') this.fought = true;
-    else if (e === 'caught') this.countBoss(boss ? BOSS_EVERY - BOSS_REST : this.bossCount[this.place] + 1);
-    else if (e === 'lost' && boss && this.fought) this.countBoss(BOSS_EVERY - BOSS_RETRY);
-    this.audio.event(e, c?.rarity === 'Legendaris' || c?.rarity === 'Mitos', !!c && isBig(c, weight), weight);
+    if (e === 'hooked' && this.spot) this.spots.use(this.spot, this.boat.x, this.boat.z);
+    else if (e === 'caught' && boss) writeSave({ bossMark: missionsDone() });
+    this.audio.event(e, c?.rarity === 'Legendaris' || c?.rarity === 'Mitos', boss, weight);
     if (e === 'cast' && c) view.onCast(c);
     else if (e === 'splash') { view.onSplash(false); this.ripple(1); this.haptic.play('tap'); }
     else if (e === 'nibble') { this.ripple(0.6); this.haptic.play('nibble'); }
@@ -366,6 +357,7 @@ export class GameScene {
     }
     this.ocean.update(this.time, x, z, heading, speed);
     this.decor.update(this.time, x, z);
+    this.spots.update(this.time, x, z);
     this.sky.update(this.time, this.camera.position, this.gyro.x * 0.006);
     this.sun.target.position.copy(this.boat.position);
     // close-up tangkapan: cahaya isian datang dari arah kamera
@@ -400,7 +392,7 @@ export class GameScene {
       this.frames = 0;
       this.fpsClock = 0;
       this.adaptResolution();
-      this.onTelemetry({ x, z, heading, speed, fps: this.fps });
+      this.onTelemetry({ x, z, heading, speed, fps: this.fps, spots: this.spots.spots, onSpot: !!this.spots.at(x, z) });
     }
   };
 
@@ -438,6 +430,7 @@ export class GameScene {
     this.gyro.dispose();
     this.under.dispose();
     this.decor.dispose();
+    this.spots.dispose();
     this.strike.dispose();
     this.aquarium.dispose();
     this.post?.dispose();

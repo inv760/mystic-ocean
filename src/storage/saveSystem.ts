@@ -1,4 +1,4 @@
-import type { Bait, Place } from '../data/creatures';
+import { CREATURES, type Bait, type Place } from '../data/creatures';
 import type { MissionProgress } from '../data/missions';
 
 export type Quality = 'LOW' | 'MEDIUM' | 'HIGH' | 'ULTRA';
@@ -14,8 +14,10 @@ export interface SaveData {
   catches: Record<string, { count: number; best: number }>;
   place: Place;
   missions: Record<Place, MissionProgress>;
-  /** tangkapan sejak boss terakhir di tiap tempat */
-  bossCount: Record<Place, number>;
+  /** jumlah misi selesai saat boss terakhir ditaklukkan */
+  bossMark: number;
+  /** kotak misi diperkecil & posisinya (piksel), bila sudah digeser */
+  missionBox: { mini: boolean; x?: number; y?: number };
   /** pancing & umpan yang sudah dibeli, dan pancing yang dipakai */
   rods: string[];
   rod: string;
@@ -26,29 +28,13 @@ const KEY = 'mystic-ocean-save-v1';
 const DEFAULTS: SaveData = { quality: 'MEDIUM', vibration: true, music: 0.6, sfx: 0.8, boat: { x: 0, z: 0, heading: 0 }, coins: 0, exp: 0, catches: {}, place: 'day',
   missions: { day: { level: 0, weight: 0, got: false }, night: { level: 0, weight: 0, got: false }, swamp: { level: 0, weight: 0, got: false } },
   rods: ['bambu'], rod: 'bambu', baits: ['Cacing'],
-  bossCount: { day: 0, night: 0, swamp: 0 },
+  bossMark: 0, missionBox: { mini: false },
 };
 
-// duyung lama yang berbagi model digabung ke jenis yang tersisa, agar koleksi tidak hilang
-const MERGED: Record<string, string[]> = {
-  mermaid_ocean: ['ice', 'crystal', 'moonlight', 'abyss', 'deepsea', 'celestial'],
-  mermaid_sakura: ['pearl', 'coral'],
-  mermaid_golden: ['fire'],
-  mermaid_royal: ['ancient', 'angel', 'secret'],
-  mermaid_shadow: ['emerald', 'vampire', 'rainbow'],
-};
-
-function merge(catches: SaveData['catches']): SaveData['catches'] {
-  const out = { ...catches };
-  for (const [to, names] of Object.entries(MERGED)) {
-    for (const name of names) {
-      const old = out[`mermaid_${name}`];
-      if (!old) continue;
-      out[to] = { count: (out[to]?.count ?? 0) + old.count, best: Math.max(out[to]?.best ?? 0, old.best) };
-      delete out[`mermaid_${name}`];
-    }
-  }
-  return out;
+/** Buang catatan makhluk yang sudah tidak ada (mis. duyung), agar hitungan koleksi tetap benar. */
+function known(catches: SaveData['catches']): SaveData['catches'] {
+  const ids = new Set(CREATURES.map((c) => c.id));
+  return Object.fromEntries(Object.entries(catches).filter(([id]) => ids.has(id)));
 }
 
 export function loadSave(): SaveData {
@@ -56,7 +42,7 @@ export function loadSave(): SaveData {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SaveData>;
     return {
       ...DEFAULTS, ...raw, boat: { ...DEFAULTS.boat, ...raw.boat },
-      missions: { ...DEFAULTS.missions, ...raw.missions }, bossCount: { ...DEFAULTS.bossCount, ...raw.bossCount }, catches: merge(raw.catches ?? {}),
+      missions: { ...DEFAULTS.missions, ...raw.missions }, catches: known(raw.catches ?? {}),
     };
   } catch {
     return structuredClone(DEFAULTS);

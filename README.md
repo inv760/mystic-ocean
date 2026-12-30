@@ -20,7 +20,7 @@ Status: **Phase 2 (memancing)**.
 Laut Gerstner (fresnel, pantulan langit, normal prosedural, buih, riak, jejak), langit, perahu kayu, kamera, joystick, 4 level kualitas, resolusi dinamis, getaran ON/OFF, simpan posisi & setelan, PWA.
 
 ## Phase 2
-CAST, 3 umpan, pelampung, gigitan, REEL dengan tegangan tali (beda untuk ikan, ikan besar, monster, mermaid), lompatan tangkapan, simpan/lepas, koleksi 27 spesies (20 mermaid), koin & EXP.
+CAST, 3 umpan, pelampung, gigitan, REEL dengan tegangan tali (beda untuk ikan, ikan besar, monster, boss), titik ikan di radar, lompatan tangkapan, simpan/lepas, koleksi 39 makhluk, koin & EXP.
 
 ## Model 3D dan audio
 Model dari pemilik proyek (dibuat sendiri): `boat`, `mermaid_ungu`, `mermaid_biru`, `koi_naga`, `ikan_terbang`. Tulang dipasang otomatis saat diolah (bobot perkiraan, bukan rig buatan artist) dan digerakkan lewat `src/game/rigAnimator.ts`. Suara dan musik disintesis oleh `AudioSystem.ts`.

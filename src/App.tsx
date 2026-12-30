@@ -41,8 +41,8 @@ export default function App() {
   const [bait, setBait] = useState<Bait>('Cacing');
   const [gear, setGear] = useState({ rods: save.rods, rod: save.rod, baits: save.baits });
   const [shop, setShop] = useState(false);
-  const [fishing, setFishing] = useState<FishingState>({ phase: 'idle', tension: 0, progress: 0, surging: false, message: '', result: null, shot: 'surface', cine: false, bossIn: 1 });
-  const [data, setData] = useState<Telemetry>({ x: save.boat.x, z: save.boat.z, heading: save.boat.heading, speed: 0, fps: 0 });
+  const [fishing, setFishing] = useState<FishingState>({ phase: 'idle', tension: 0, progress: 0, surging: false, message: '', result: null, shot: 'surface', cine: false });
+  const [data, setData] = useState<Telemetry>({ x: save.boat.x, z: save.boat.z, heading: save.boat.heading, speed: 0, fps: 0, spots: [], onSpot: false });
 
   useEffect(() => {
     try {
@@ -149,7 +149,7 @@ export default function App() {
       {!error && screen_ === 'menu' && <MainMenu onPlay={play} onSettings={() => { audio.current.start(); setSettings(true); }} onSaweria={() => setSaweria(true)} />}
       {!error && saweria && screen_ === 'menu' && <Saweria onClose={() => setSaweria(false)} />}
       {screen_ === 'places' && <Places onPick={choose} onBack={() => setScreen('menu')} onShop={openShop} />}
-      {started && !fishing.cine && !viewing && !collection && fishing.phase !== 'fight' && <MissionBar place={place} progress={missions[place]} />}
+      {started && !fishing.cine && !viewing && !collection && fishing.phase !== 'fight' && fishing.phase !== 'caught' && <MissionBar place={place} progress={missions[place]} />}
       {notice && <div className="notice">{notice}</div>}
       {started && !fishing.cine && !viewing && (
         <GameHUD
@@ -165,7 +165,6 @@ export default function App() {
           place={`${PLACES[place].name} · ${PLACES[place].time}`}
           onPlaces={() => { haptic.current.play('tap'); setScreen('places'); }}
           fishing={fishing.phase !== 'idle'}
-          bossIn={fishing.bossIn}
           onShop={openShop}
         />
       )}

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Telemetry } from '../game/GameScene';
+import { SPOT_RADIUS } from '../game/FishSpots';
 
 /** Peta jejak: utara di atas, perahu di tengah, lingkaran = titik awal. */
 export default function MiniMap({ data }: { data: Telemetry }) {
@@ -30,6 +31,29 @@ export default function MiniMap({ data }: { data: Telemetry }) {
     ctx.beginPath();
     ctx.arc(px(0), pz(0), 5, 0, Math.PI * 2);
     ctx.stroke();
+
+    // gerombolan ikan; yang di luar jangkauan radar menempel di tepinya
+    for (const s of data.spots) {
+      let dx = (s.x - data.x) * 1.2, dz = (s.z - data.z) * 1.2;
+      const far = Math.hypot(dx, dz);
+      const near = far <= 66;
+      if (!near) { dx *= 66 / far; dz *= 66 / far; }
+      ctx.fillStyle = near ? '#ffd23c44' : '#ffd23c';
+      ctx.strokeStyle = '#ffd23c';
+      ctx.beginPath();
+      ctx.arc(80 + dx, 80 + dz, near ? SPOT_RADIUS * 1.2 : 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (near) {
+        ctx.font = '17px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fff';
+        ctx.fillText('🐟', 80 + dx, 80 + dz);
+        ctx.textAlign = 'start';
+        ctx.textBaseline = 'alphabetic';
+      }
+    }
 
     ctx.save();
     ctx.translate(80, 80);

@@ -10,11 +10,16 @@ const STYLE: Record<Category, { rate: number; force: number; every: number; last
   fish: { rate: 17, force: 14, every: 3.5, lasts: 0.8 },
   big: { rate: 11, force: 32, every: 4.0, lasts: 1.5 },
   monster: { rate: 10, force: 46, every: 3.4, lasts: 1.0 },
-  mermaid: { rate: 10, force: 36, every: 2.8, lasts: 1.1 },
-  boss: { rate: 6.8, force: 40, every: 3.0, lasts: 1.4 }, // sangat alot dan sering mengamuk
+  boss: { rate: 6.2, force: 42, every: 2.7, lasts: 1.5 }, // sangat susah: alot, kuat, sering mengamuk
 };
 const HARD: Record<Rarity, number> = { Umum: 1, Langka: 1.05, Epik: 1.15, Legendaris: 1.25, Mitos: 1.35 };
 
+/** Di atas berat ini (selain boss) tarikannya jauh lebih berat. */
+export const HEAVY_KG = 250;
+const HEAVY = { rate: 0.84, force: 1.08, every: 0.88, lasts: 1.08 };
+
+/** peluang disambar bila perahu tidak di atas gerombolan ikan */
+export const OFF_SPOT_CHANCE = 0.12;
 export const CAST_TIME = 1.1;
 export const BITE_WINDOW = 1.8;
 
@@ -40,7 +45,8 @@ export class FishingSystem {
   private nibbles: number[] = [];
   private surgeIn = 0;
   private surgeLeft = 0;
-  private feint = false;
+  /** lemparan di luar gerombolan ikan: tidak akan ada yang menyambar */
+  private empty = false;
   private slack = 0;
   private strainIn = 0;
   private recent: string[] = [];
@@ -52,7 +58,7 @@ export class FishingSystem {
     this.t = 0;
   }
 
-  cast(bait: Bait, known: Record<string, unknown> = {}, place: Place = 'day', target?: string, gear: Gear = PLAIN, boss?: Creature): void {
+  cast(bait: Bait, known: Record<string, unknown> = {}, place: Place = 'day', target?: string, gear: Gear = PLAIN, boss?: Creature, onSpot = true): void {
     if (this.phase !== 'idle') return;
     this.gear = gear;
     this.target = boss ?? pickCreature(bait, this.rng, this.recent, known, place, target, gear.luck);
@@ -65,6 +71,11 @@ export class FishingSystem {
     this.tension = this.progress = 0;
     this.wait = 3 + this.rng() * 4;
     this.nibbles = [this.wait - 1.6, this.wait - 0.8];
+    this.empty = !onSpot && this.rng() > OFF_SPOT_CHANCE;
+    if (this.empty) {
+      this.wait += 4;
+      this.nibbles = [];
+    }
     this.go('casting');
     this.emit('cast', this.target);
   }
@@ -76,7 +87,7 @@ export class FishingSystem {
       this.progress = 8;
       this.slack = this.surgeLeft = 0;
       this.surging = false;
-      this.surgeIn = STYLE[this.target!.category].every * 0.7;
+      this.surgeIn = this.style().every * 0.7;
       this.go('fight');
       this.emit('hooked', this.target);
     }
@@ -109,6 +120,7 @@ export class FishingSystem {
         this.emit('nibble', this.target);
       }
       if (this.t >= this.wait) {
+        if (this.empty) return this.cancel('Sepi, tidak ada ikan di sini. Arahkan perahu ke tanda 🐟 di radar.');
         this.go('bite');
         this.emit('bite', this.target);
       }
@@ -119,31 +131,35 @@ export class FishingSystem {
     }
   }
 
+  private style() {
+    const s = STYLE[this.target!.category];
+    if (this.target!.category === 'boss' || this.hooked!.weight <= HEAVY_KG) return s;
+    return { rate: s.rate * HEAVY.rate, force: s.force * HEAVY.force, every: s.every * HEAVY.every, lasts: s.lasts * HEAVY.lasts };
+  }
+
   private fight(dt: number): void {
     const c = this.target!;
-    const s = STYLE[c.category];
+    const s = this.style();
     const force = (s.force * HARD[c.rarity]) / this.gear.strength;
 
     if (this.surging) {
       this.surgeLeft -= dt;
       if (this.surgeLeft <= 0) {
-        this.surging = this.feint = false;
-        this.surgeIn = s.every * (c.category === 'mermaid' ? 0.6 + this.rng() * 0.8 : 1);
+        this.surging = false;
+        this.surgeIn = s.every;
       }
     } else if ((this.surgeIn -= dt) <= 0) {
       this.surging = true;
       this.surgeLeft = s.lasts;
-      // mermaid kadang berenang ke arah perahu: senar mengendur, harus digulung
-      this.feint = c.category === 'mermaid' && this.rng() < 0.3;
       if (c.category === 'monster' || c.category === 'boss') {
-        this.progress = Math.max(0, this.progress - (c.category === 'boss' ? 3 : 6));
+        this.progress = Math.max(0, this.progress - (c.category === 'boss' ? 4 : 6));
         this.emit('attack', c);
       } else if (c.category !== 'fish') {
         this.emit('surge', c);
       }
     }
 
-    const pull = this.surging ? (this.feint ? -force : force) : 0;
+    const pull = this.surging ? force : 0;
     this.tension += (this.reeling ? 26 + pull : -34 + pull * 0.6) * dt;
     this.tension = Math.max(0, this.tension);
 

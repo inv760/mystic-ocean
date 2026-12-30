@@ -98,9 +98,13 @@ button.active, button.primary { background: linear-gradient(#2fa8ff, #0b62c4); }
 .places-title { font: italic 900 clamp(18px, 6vh, 30px) Georgia, serif; color: #ffe08a; text-shadow: 0 2px 0 #6b3d00, 0 0 18px #ff9d00aa; }
 .places-row { display: flex; gap: 14px; width: min(860px, 94vw); }
 .places-note { font: italic 600 clamp(12px, 3.6vh, 15px) Georgia, serif; color: #cfefff; text-shadow: 0 1px 4px #000; margin-top: 4px; }
-.mission { position: fixed; top: 62px; left: 46%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 4px 12px 6px 6px; border-radius: 14px; background: #04182bcc; border: 1px solid #f4c33c88; font-size: 11px; pointer-events: none; white-space: nowrap; }
+.mission { position: fixed; z-index: 6; top: 62px; left: 46%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 4px 12px 6px 6px; border-radius: 14px; background: #04182bcc; border: 1px solid #f4c33c88; font-size: 11px; white-space: nowrap; touch-action: none; cursor: grab; user-select: none; }
+.mission.moved { transform: none; }
 .mission img { width: 46px; height: 35px; object-fit: contain; }
-.mission div { display: flex; flex-direction: column; }
+.mission div { display: flex; flex-direction: column; pointer-events: none; }
+.mission img { pointer-events: none; }
+.mission.mini img { width: 30px; height: 23px; }
+.mission em { font-style: normal; font-size: 13px; opacity: 0.7; pointer-events: none; }
 .mission .ok { color: #7dff9a; }
 .mission i { display: block; height: 4px; margin-top: 2px; border-radius: 2px; background: #ffffff22; }
 .mission u { display: block; height: 100%; border-radius: 2px; background: #f4c33c; }
@@ -181,6 +185,5 @@ button.gold, button.primary, button.active, .buy.price { border-image-source: ur
 .saweria .row { flex-wrap: wrap; justify-content: center; align-items: center; }
 .saweria a.ig { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; border: 8px solid transparent; border-image: url(/img/ui/frame_blue.svg) 24 fill / 12px stretch; color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; text-shadow: 0 2px 2px #000c; }
 .saweria button { min-width: 0; }
-.pill.boss { font-size: 11px; color: #ffb0a0; }
-.pill.boss.ready { color: #fff; border-image-source: url(/img/ui/frame_gold.svg); animation: bossblink 0.9s ease-in-out infinite alternate; }
-@keyframes bossblink { to { filter: brightness(1.35); } }
+.pill.spot { font-size: 11px; color: #cfe8ff; }
+.pill.spot.on { color: #fff; border-image-source: url(/img/ui/frame_gold.svg); }

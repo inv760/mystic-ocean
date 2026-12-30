@@ -20,7 +20,6 @@ const santai = s(0.42, 0.8, 0.55);
 const berat = s(0.3, 0.55, 0.6);
 const meliuk = s(0.45, 0.7, 0.85);
 const mengambang = s(0.2, 0.75, 0.4, { radius: 0.55, bob: 0.22 });
-const duyung = s(0.64, 1.15, 0.75, { burst: 0.35, every: 0.9 });
 
 export const SWIM: Record<string, Swim> = {
   sisik_gading: s(1.9, 2.4, 0.8, { burst: 1.7, every: 2.3 }), // ikan pedang: wuss!
@@ -31,6 +30,11 @@ export const SWIM: Record<string, Swim> = {
   koi_naga: santai, rongga_lumut: santai, mas_mata_empat: santai, sayap_prisma: gesit,
   mas_lentera: gesit, arwah_tulang: gesit, ikan_kaki: santai,
   buntal_emas: mengambang, mulut_duri: s(0.18, 0.5, 0.45, { radius: 0.6, bob: 0.1 }),
+  peri_bunga: s(0.25, 1.1, 0.8, { bob: 0.3, every: 1.8 }),
+  panah_besi: s(0.95, 1.6, 0.5, { burst: 2.2, every: 1.3 }),
+  ikan_telur: s(0.18, 1.3, 0.7, { bob: 0.18, every: 1.5 }),
+  ikan_hantu: s(0.2, 0.7, 0.6, { bob: 0.2, every: 0.8 }),
+  fang_zamrud: s(0.4, 0.9, 0.9, { burst: 1.8, every: 1.0 }),
   peri_ubur: s(0.2, 0.9, 0.5, { radius: 0.6, bob: 0.45, burst: 1.5, every: 2.4 }),
   kraken: s(0.3, 0.7, 0.8, { burst: 2.6, every: 1.5 }), // semburan jet
   ular_tengkorak: meliuk, lipan_laut: meliuk, naga_tanduk: meliuk, naga_merak: meliuk, siren_lumut: meliuk,
@@ -41,8 +45,6 @@ export const SWIM: Record<string, Swim> = {
   boss_kelopak: s(0.2, 0.55, 0.6, { radius: 0.4 }),
   boss_kepiting: s(0.16, 0.6, 0.6, { radius: 0.35, front: true }),
   boss_katak: s(0.16, 0.5, 0.6, { radius: 0.35 }),
-  siren_abyss: s(0.5, 0.95, 0.85, { burst: 1.4, every: 1.2 }),
-  mermaid_biru: duyung, mermaid_pink: duyung, mermaid_emas: duyung, mermaid_ungu: duyung, mermaid_ratu: duyung,
 };
 
 export const DEFAULT_SWIM = santai;

@@ -15,12 +15,12 @@ const MOUTH: Record<string, [number, number, number]> = {
   boss_kelopak: [0, -0.045, -0.45],
   boss_kepiting: [0, 0.07, -0.27],
   boss_katak: [0, -0.1, -0.41],
-  siren_abyss: [0, 0.4, 0.05], // berbadan tegak: kail di mulut wajahnya
+  peri_bunga: [0, 0.17, -0.3], // berbadan tegak: kail di mulut wajahnya
   mas_banyak_mata: [0, -0.04, -0.32], // lentera di depan kepalanya bukan mulut
 };
 // badan bercangkang/kaku tidak boleh meliuk seperti ikan
 const FLEX: Record<string, number> = {
-  mermaid_ratu: 0.35, penyu_kembar: 0.12, siput_kosmik: 0.2, buntal_emas: 0.25, peri_ubur: 0.7, naga_merak: 0.7, pari_permata: 0.15, mulut_duri: 0.35, mata_raksasa: 0.7, rahang_karang: 0.4,
+  panah_besi: 0.3, ikan_telur: 0.8, ikan_hantu: 0.8, penyu_kembar: 0.12, siput_kosmik: 0.2, buntal_emas: 0.25, peri_ubur: 0.7, naga_merak: 0.7, pari_permata: 0.15, mulut_duri: 0.35, mata_raksasa: 0.7, rahang_karang: 0.4,
 };
 const KEEP = 5; // model yang disimpan di memori
 
@@ -57,13 +57,11 @@ export function preloadCreature(creature: Creature): void {
 }
 
 export class CreatureModel {
-  /** Ikan: sumbu panjang z, kepala -z. Mermaid: sumbu panjang y, wajah ke +z. */
+  /** Sumbu panjang z, kepala -z (yang berbadan tegak: wajah ke -z, ekor di bawah). */
   readonly group = new THREE.Group();
-  readonly isMermaid: boolean;
+  readonly upright: boolean;
   /** setengah tebal badan, sebagai pecahan panjang */
   halfHeight: number;
-  /** tinggi pinggul duyung terhadap pusat model, sebagai pecahan panjang */
-  hipY = 0;
   /** posisi mulut (tempat kail), dalam satuan panjang model */
   readonly mouth = new THREE.Vector3(0, 0, -0.5);
   private animate: (time: number, strength: number, pose: Pose) => void = () => undefined;
@@ -73,8 +71,8 @@ export class CreatureModel {
 
   /** own: salinan sendiri (untuk aquarium), tidak berbagi dengan cache adegan memancing. */
   constructor(creature: Creature, readonly length: number, private own = false) {
-    this.isMermaid = creature.category === 'mermaid' || creature.model === 'siren_abyss'; // berbadan tegak
-    this.halfHeight = this.isMermaid ? 0.1 : 0.14;
+    this.upright = !!creature.upright;
+    this.halfHeight = 0.14;
     this.group.scale.setScalar(length);
     this.category = creature.category;
     const fixed = MOUTH[creature.model!];
@@ -103,15 +101,12 @@ export class CreatureModel {
             u.uRage.value = pose === 'lie' ? 0.1 : strength;
             u.uLimp.value = pose === 'lie' ? 1 : 0;
           };
-        } else this.animate = rigAnimator(scene, this.isMermaid, FLEX[creature.model!] ?? 1);
+        } else this.animate = rigAnimator(scene, this.upright, FLEX[creature.model!] ?? 1);
         this.animate(0, 0, 'swim'); // kembalikan tulang ke posisi diam sebelum diukur
         scene.removeFromParent();
         scene.updateMatrixWorld(true);
-        if (this.isMermaid) this.hipY = scene.getObjectByName('tail1')?.getWorldPosition(new THREE.Vector3()).y ?? 0;
-        else {
-          this.halfHeight = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()).y / 2 || 0.14;
-          if (!fixed) this.findMouth(scene);
-        }
+        this.halfHeight = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()).y / 2 || 0.14;
+        if (!fixed) this.findMouth(scene);
         this.group.add(scene);
       })
       .catch((e) => console.error('Gagal memuat model', creature.model, e));

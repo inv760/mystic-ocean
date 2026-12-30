@@ -1,9 +1,9 @@
-export type Category = 'fish' | 'big' | 'monster' | 'mermaid' | 'boss';
+export type Category = 'fish' | 'big' | 'monster' | 'boss';
 export type Rarity = 'Umum' | 'Langka' | 'Epik' | 'Legendaris' | 'Mitos';
 export type Bait = 'Cacing' | 'Udang' | 'Daging' | 'Mutiara';
 export type Place = 'day' | 'night' | 'swamp';
 export const PLACES: Record<Place, { name: string; time: string; blurb: string }> = {
-  day: { name: 'Teluk Karang', time: 'Siang', blurb: 'Laut cerah, ikan berwarna-warni dan duyung yang ramah.' },
+  day: { name: 'Teluk Karang', time: 'Siang', blurb: 'Laut cerah, ikan berwarna-warni.' },
   night: { name: 'Palung Bulan', time: 'Malam', blurb: 'Laut dalam yang gelap. Makhluknya besar dan ganas.' },
   swamp: { name: 'Rawa Gelap', time: 'Rawa', blurb: 'Kabut, bulan purnama, dan sesuatu di bawah lumut.' },
 };
@@ -19,6 +19,8 @@ export interface Creature {
   weight: [number, number]; // kg
   model?: string; // nama GLB di public/models
   place?: Place;
+  /** badan tegak: digantung tanpa diputar */
+  upright?: boolean;
 }
 
 const c = (
@@ -26,11 +28,6 @@ const c = (
   length: [number, number], weight: [number, number],
 ): Creature => ({
   category, id, name, rarity, color, habitat, length, weight,
-});
-
-const m = (id: string, name: string, rarity: Rarity, color: string, model: string): Creature => ({
-  ...c('mermaid', `mermaid_${id}`, `Duyung ${name}`, rarity, color, 'Mermaid Sanctuary', [1.7, 3.0], [50, 95]),
-  model,
 });
 
 // Satu jenis untuk tiap model. Makhluk baru: taruh GLB di public/models, gambar kecil di
@@ -42,7 +39,6 @@ export const CREATURES: Creature[] = [
   { ...c('fish', 'udang_naga', 'Udang Naga', 'Epik', '#f2652a', 'Volcanic Ocean', [0.6, 1.2], [2, 11]), model: 'udang_naga' },
   { ...c('monster', 'belut_abyss', 'Belut Tengkorak', 'Epik', '#2c3a2e', 'Deep Abyss', [3, 5], [90, 200]), model: 'ular_tengkorak' },
   { ...c('monster', 'leviathan_muda', 'Kraken Muda', 'Legendaris', '#3b1f45', 'Ghost Ship', [4, 7], [500, 1200]), model: 'kraken' },
-  { ...c('monster', 'siren_abyss', 'Siren Abyss', 'Legendaris', '#2f3d55', 'Deep Abyss', [2.2, 3.4], [80, 160]), model: 'siren_abyss' },
   { ...c('fish', 'mas_lentera', 'Mas Lentera', 'Umum', '#ffd25e', 'Tropical Ocean', [0.3, 0.6], [0.4, 2]), model: 'mas_lentera' },
   { ...c('fish', 'buntal_emas', 'Buntal Duri Emas', 'Umum', '#e6b23a', 'Crystal Coral Reef', [0.3, 0.7], [1, 5]), model: 'buntal_emas' },
   { ...c('fish', 'arwah_tulang', 'Arwah Ikan Tulang', 'Umum', '#c9d6c8', 'Ghost Ship', [0.5, 1.1], [0.5, 4]), model: 'arwah_tulang' },
@@ -68,25 +64,24 @@ export const CREATURES: Creature[] = [
   { ...c('monster', 'rahang_karang', 'Rahang Karang', 'Epik', '#8a8452', 'Rawa Gelap', [2, 3.5], [180, 500]), model: 'rahang_karang' },
   { ...c('monster', 'lipan_laut', 'Lipan Rawa Raksasa', 'Legendaris', '#5a7a90', 'Rawa Gelap', [3, 5], [200, 600]), model: 'lipan_laut' },
   { ...c('monster', 'naga_neon', 'Naga Neon Jurang', 'Legendaris', '#5a5ac0', 'Rawa Gelap', [2.5, 4.5], [300, 900]), model: 'naga_neon' },
-  m('ocean', 'Samudra', 'Langka', '#1d9fb0', 'mermaid_biru'),
-  m('sakura', 'Sakura', 'Epik', '#ef9ac0', 'mermaid_pink'),
-  m('golden', 'Emas', 'Epik', '#e2b33a', 'mermaid_emas'),
-  m('shadow', 'Bayangan', 'Legendaris', '#6a5a9a', 'mermaid_ungu'),
-  m('royal', 'Ratu', 'Mitos', '#8b4fd0', 'mermaid_ratu'),
-  // boss: satu di tiap tempat, muncul setelah beberapa tangkapan
+  { ...c('fish', 'peri_kelopak', 'Peri Kelopak', 'Epik', '#e8a8c8', 'Teluk Karang', [0.4, 0.9], [1, 6]), model: 'peri_bunga', upright: true },
+  { ...c('fish', 'panah_besi', 'Todak Panah Besi', 'Langka', '#8a6a4a', 'Teluk Karang', [1.0, 1.8], [6, 35]), model: 'panah_besi' },
+  { ...c('fish', 'ikan_telur', 'Ikan Cangkang Telur', 'Langka', '#d8c49a', 'Teluk Karang', [0.5, 1.0], [4, 22]), model: 'ikan_telur' },
+  { ...c('monster', 'hantu_mata', 'Hantu Mata Hitam', 'Epik', '#d8d0d0', 'Palung Bulan', [1.2, 2.4], [40, 150]), model: 'ikan_hantu' },
+  { ...c('monster', 'taring_zamrud', 'Taring Zamrud', 'Legendaris', '#4a8a2a', 'Palung Bulan', [2.2, 3.8], [260, 650]), model: 'fang_zamrud' },
+  // boss: satu di tiap tempat, muncul tak terduga setelah cukup banyak misi
   { ...c('boss', 'boss_kelopak', 'Sang Kelopak Lapar', 'Mitos', '#e0486a', 'Teluk Karang', [23, 23], [9000, 12000]), model: 'boss_kelopak' },
   { ...c('boss', 'boss_kepiting', 'Raja Capit Berwajah', 'Mitos', '#8a7ac8', 'Palung Bulan', [20, 20], [14000, 18000]), model: 'boss_kepiting' },
   { ...c('boss', 'boss_katak', 'Induk Rawa Pelahap', 'Mitos', '#8a9a3a', 'Rawa Gelap', [19, 19], [11000, 15000]), model: 'boss_katak' },
 ];
 
 export const bossOf = (place: Place) => CREATURES.find((x) => x.category === 'boss' && x.place === place)!;
-/** Tangkapan biasa sampai boss pertama, jeda setelah boss kalah, dan jeda setelah boss lolos. */
-export const BOSS_EVERY = 3;
-export const BOSS_REST = 7;
-export const BOSS_RETRY = 2;
+/** Boss baru bisa muncul setelah sekian misi selesai (dihitung lagi sesudah ia kalah), lalu datang acak. */
+export const BOSS_MISSIONS = 6;
+export const BOSS_CHANCE = 0.09;
 
 const NIGHT = new Set(['boss_kepiting', 'ikan_kaki', 'arwah_tulang', 'siput_kosmik', 'rahang_neon', 'belut_abyss', 'leviathan_muda',
-  'siren_abyss', 'leviathan_merah', 'leviathan_zamrud', 'orca_palung', 'mermaid_shadow', 'mermaid_royal']);
+  'hantu_mata', 'taring_zamrud', 'leviathan_merah', 'leviathan_zamrud', 'orca_palung']);
 const SWAMP = new Set(['boss_katak', 'mas_mata_empat', 'rongga_lumut', 'mata_merah', 'pari_permata', 'biawak_naga', 'naga_tanduk', 'mulut_duri',
   'sayap_prisma', 'seribu_mata', 'siren_lumut', 'rahang_karang', 'lipan_laut', 'naga_neon']);
 for (const x of CREATURES) {
@@ -99,7 +94,6 @@ export const VALUE: Record<Rarity, number> = { Umum: 20, Langka: 80, Epik: 250, 
 // bobot di dalam kelompoknya; dibuat landai agar tangkapan tidak itu-itu saja
 const TIER: Record<Rarity, number> = { Umum: 10, Langka: 7, Epik: 4.5, Legendaris: 2.8, Mitos: 1.2 };
 const LUCK: Record<Bait, number> = { Cacing: 1, Udang: 1.4, Daging: 1.6, Mutiara: 2.4 };
-const MERMAID_CHANCE: Record<Bait, number> = { Cacing: 0.16, Udang: 0.22, Daging: 0.08, Mutiara: 0.34 };
 /** Daging mengundang yang besar dan buas. */
 const MEAT = 2.4;
 
@@ -114,11 +108,8 @@ export function pickCreature(
   const local = CREATURES.filter((x) => x.place === place && x.category !== 'boss');
   const wanted = local.find((x) => x.id === target);
   if (wanted && recent[recent.length - 1] !== wanted.id && rng() < 0.18) return wanted;
-  // tempat tanpa duyung (rawa) selalu memakai seluruh penghuninya
-  const mermaid = local.some((x) => x.category === 'mermaid') && rng() < MERMAID_CHANCE[bait] * rodLuck;
-  const group = local.filter((x) => (x.category === 'mermaid') === mermaid);
-  const fresh = group.filter((x) => !recent.includes(x.id));
-  const pool = fresh.length ? fresh : group.filter((x) => x.id !== recent[recent.length - 1]);
+  const fresh = local.filter((x) => !recent.includes(x.id));
+  const pool = fresh.length ? fresh : local.filter((x) => x.id !== recent[recent.length - 1]);
   const odds = pool.map((x) =>
     TIER[x.rarity] * (x.rarity === 'Umum' || x.rarity === 'Langka' ? 1 : LUCK[bait] * rodLuck)
     * (bait === 'Daging' && (x.category === 'big' || x.category === 'monster') ? MEAT : 1) * (known[x.id] ? 1 : 2));
