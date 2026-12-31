@@ -1,0 +1,17 @@
+name: Rilis APK
+on:
+  push:
+    branches: [apk-resmi]
+permissions:
+  contents: write
+jobs:
+  rilis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh release create v1.0.1 MysticOcean.apk --latest --title "Mystic Ocean 1.0.1 (Android)" \
+            --notes "Unduh MysticOcean.apk lalu pasang di HP Android (izinkan pemasangan dari sumber tidak dikenal)."
+          gh release delete build-1 --yes --cleanup-tag || true
+        env:
+          GH_TOKEN: ${{ github.token }}
